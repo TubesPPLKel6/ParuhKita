@@ -21,6 +21,9 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\QuickReplyTemplateController;
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\EducationMaterialController;
+use App\Http\Controllers\Api\CommunityController;
+use App\Http\Controllers\Api\CommunityPostController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -196,4 +199,33 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::get('/portfolio/{id}',     [PortfolioController::class, 'show']);
     Route::put('/portfolio/{id}',     [PortfolioController::class, 'update']);
     Route::delete('/portfolio/{id}',  [PortfolioController::class, 'destroy']);
+
+    // --- MATERI EDUKASI (TUB-177) ---
+    Route::get('/education-materials', [EducationMaterialController::class, 'index']);
+    Route::post('/education-materials', [EducationMaterialController::class, 'store']);
+    Route::get('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'show']);
+    Route::put('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'update']);
+    Route::delete('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'destroy']);
+    Route::patch('/education-materials/{educationMaterial}/progress', [EducationMaterialController::class, 'updateProgress']);
+
+    // --- KOMUNITAS MAHASISWA (TUB-186) ---
+    Route::get('/communities', [CommunityController::class, 'index']);
+    Route::post('/communities', [CommunityController::class, 'store']);
+    Route::get('/communities/{community}', [CommunityController::class, 'show']);
+    Route::put('/communities/{community}', [CommunityController::class, 'update']);
+    Route::delete('/communities/{community}', [CommunityController::class, 'destroy']);
+    Route::post('/communities/{community}/join', [CommunityController::class, 'join']);
+    Route::delete('/communities/{community}/leave', [CommunityController::class, 'leave']);
+    Route::delete('/communities/{community}/members/{memberUserId}', [CommunityController::class, 'removeMember']);
+
+    Route::get('/community-posts', [CommunityPostController::class, 'index']);
+    Route::post('/community-posts', [CommunityPostController::class, 'store']);
+    Route::put('/community-posts/{communityPost}', [CommunityPostController::class, 'update']);
+    Route::delete('/community-posts/{communityPost}', [CommunityPostController::class, 'destroy']);
+    Route::post('/community-posts/{communityPost}/pin', [CommunityPostController::class, 'togglePin']);
+    Route::post('/community-posts/{communityPost}/like', [CommunityPostController::class, 'toggleLike']);
+    Route::post('/community-posts/{communityPost}/bookmark', [CommunityPostController::class, 'toggleBookmark']);
+    Route::get('/community-posts/{communityPost}/comments', [CommunityPostController::class, 'comments']);
+    Route::post('/community-posts/{communityPost}/comments', [CommunityPostController::class, 'storeComment']);
+    Route::delete('/community-posts/{communityPost}/comments/{comment}', [CommunityPostController::class, 'destroyComment']);
 });

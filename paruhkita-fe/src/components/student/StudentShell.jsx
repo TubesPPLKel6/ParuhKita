@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Bookmark, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, ShieldAlert, Search, Users, X } from 'lucide-react';
+import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, ShieldAlert, Search, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { key: 'Lowongan tersimpan', icon: Bookmark, to: '/lowongan/tersimpan' },
   { key: 'Notifikasi', icon: Bell, to: '/notifikasi' },
   { key: 'Kesiapan karier', icon: GraduationCap, to: '/kesiapan-karier' },
+  { key: 'Materi edukasi', icon: BookOpen, to: '/materi-edukasi' },
   { key: 'Lamaran saya', icon: ClipboardList, to: '/lamaran' },
   { key: 'Pesan', icon: MessageCircle, to: '/pesan' },
   { key: 'Komunitas', icon: Users, to: '/komunitas' },
