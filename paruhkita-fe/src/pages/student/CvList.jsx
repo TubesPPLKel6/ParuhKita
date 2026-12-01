@@ -239,16 +239,20 @@ export default function CvList() {
         <div className="py-6 space-y-6">
 
           {/* 1. Tentang Saya / Ringkasan Pribadi */}
-          {prof.bio && (
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#03045E] border-b border-[#D8E5EE] pb-1 mb-2">
-                Tentang Saya
-              </h3>
-              <p className="text-xs text-[#536B82] leading-relaxed">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#03045E] border-b border-[#D8E5EE] pb-1 mb-2">
+              Tentang Saya
+            </h3>
+            {prof.bio ? (
+              <p className="text-xs text-[#536B82] leading-relaxed whitespace-pre-line">
                 {prof.bio}
               </p>
-            </div>
-          )}
+            ) : (
+              <p className="text-xs text-slate-400 italic">
+                Belum ada ringkasan tentang saya yang diisi di profil.
+              </p>
+            )}
+          </div>
 
           {/* 2. Pendidikan */}
           <div>
