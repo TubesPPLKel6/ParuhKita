@@ -86,12 +86,15 @@ export default function Profile() {
   });
 
   useEffect(() => {
-    fetchProfile();
+    const controller = new AbortController();
+    fetchProfile(controller.signal);
+    return () => controller.abort();
   }, []);
 
-  const fetchProfile = async () => {
+  const fetchProfile = async (signal) => {
     try {
-      const res = await api.get('/v1/profile');
+      const res = await api.get('/v1/profile', { signal });
+      if (signal?.aborted) return;
       if (res.data.status) {
         const d = res.data.data;
         const p = d.profile || {};
@@ -124,9 +127,12 @@ export default function Profile() {
         );
       }
     } catch (err) {
+      if (signal?.aborted || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
       console.error('Error fetching profile:', err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   };
 
@@ -474,7 +480,9 @@ export default function Profile() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">Nama Lengkap</label>
+              <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                Nama Lengkap <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -520,9 +528,12 @@ export default function Profile() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">Universitas / Institut</label>
+                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                  Universitas / Institut <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  required
                   placeholder="Contoh: Universitas Gadjah Mada"
                   value={profile.university}
                   onChange={(e) => setProfile({ ...profile, university: e.target.value })}
@@ -546,9 +557,12 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">Fakultas</label>
+                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                  Fakultas <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  required
                   placeholder="Contoh: Teknik"
                   value={profile.faculty}
                   onChange={(e) => setProfile({ ...profile, faculty: e.target.value })}
@@ -557,9 +571,12 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">Program Studi / Jurusan</label>
+                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                  Program Studi / Jurusan <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  required
                   placeholder="Contoh: Informatika"
                   value={profile.major}
                   onChange={(e) => setProfile({ ...profile, major: e.target.value })}
@@ -568,9 +585,14 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">Tahun Masuk</label>
+                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                  Tahun Masuk <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="number"
+                  required
+                  min={1990}
+                  max={2099}
                   placeholder="Contoh: 2024"
                   value={profile.entry_year}
                   onChange={(e) => setProfile({ ...profile, entry_year: e.target.value })}
@@ -581,7 +603,11 @@ export default function Profile() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-[#102C4D]">
-                    {profile.is_currently_studying ? 'Status Studi' : 'Tahun Lulus'}
+                    {profile.is_currently_studying ? (
+                      'Status Studi'
+                    ) : (
+                      <>Tahun Lulus <span className="text-rose-500">*</span></>
+                    )}
                   </label>
                   <label className="inline-flex items-center gap-1 text-[11px] font-medium text-[#023E8A] cursor-pointer">
                     <input
@@ -600,6 +626,9 @@ export default function Profile() {
                 ) : (
                   <input
                     type="number"
+                    required
+                    min={1990}
+                    max={2099}
                     placeholder="Contoh: 2026"
                     value={profile.graduation_year}
                     onChange={(e) => setProfile({ ...profile, graduation_year: e.target.value })}
@@ -609,9 +638,14 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">IPK Terakhir (Skala 4.00)</label>
+                <label className="block text-xs font-semibold text-[#102C4D] mb-1.5">
+                  IPK Terakhir (Skala 4.00) <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="number"
+                  required
+                  min={0}
+                  max={4}
                   step="0.01"
                   placeholder="3.75"
                   value={profile.gpa}
