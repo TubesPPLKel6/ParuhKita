@@ -34,3 +34,8 @@ Broadcast::channel('activity-logs.{userId}', function (User $user, $userId) {
         && (int) $user->id === (int) $userId
         && in_array($user->role, ['mahasiswa', 'merchant']);
 });
+
+// Community realtime feed channel (Mahasiswa)
+Broadcast::channel('community.feed', function (User $user) {
+    return in_array($user->role, ['mahasiswa', 'student'], true);
+});
