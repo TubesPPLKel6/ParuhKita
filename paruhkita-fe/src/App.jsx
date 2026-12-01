@@ -9,10 +9,12 @@ import StudentShell from './components/student/StudentShell';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import KesiapanKarier from './pages/student/KesiapanKarier';
+import MateriEdukasi from './pages/student/MateriEdukasi';
 import CariLowongan from './pages/student/CariLowongan';
 import DetailLowongan from './pages/student/DetailLowongan';
 import LamarLowongan from './pages/student/LamarLowongan';
 import Komunitas from './pages/student/Komunitas';
+import CommunityDetail from './pages/student/CommunityDetail';
 import SurveiKelayakan from './pages/student/SurveiKelayakan';
 import LamaranSaya from './pages/student/LamaranSaya';
 import DetailStatusLamaran from './pages/student/DetailStatusLamaran';
@@ -303,6 +305,16 @@ export default function App() {
             }
           />
           <Route
+            path="/materi-edukasi"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout>
+                  <MateriEdukasi />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/lowongan"
             element={
               <ProtectedRoute allowedRoles={['mahasiswa']}>
@@ -386,6 +398,16 @@ export default function App() {
               <ProtectedRoute allowedRoles={['mahasiswa']}>
                 <AppLayout>
                   <SurveiKelayakan />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/komunitas/:communityId"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout>
+                  <CommunityDetail />
                 </AppLayout>
               </ProtectedRoute>
             }
