@@ -33,6 +33,18 @@ class EducationMaterialController extends Controller
 
     private function formatMaterial(EducationMaterial $material, ?StudentMaterialProgress $progress, int $userId): array
     {
+        $rawQuiz = is_array($material->quiz_questions) ? $material->quiz_questions : [];
+        $sanitizedQuiz = collect($rawQuiz)
+            ->values()
+            ->map(fn ($q, $idx) => [
+                'index' => $idx,
+                'question' => $q['question'] ?? '',
+                'options' => array_values($q['options'] ?? []),
+            ])
+            ->all();
+
+        $passingScore = (int) ($material->passing_score ?? 70);
+
         return [
             'id' => $material->id,
             'title' => $material->title,
@@ -46,6 +58,12 @@ class EducationMaterialController extends Controller
             'content' => $material->content,
             'resource_url' => $material->resource_url,
             'key_takeaways' => $material->key_takeaways ?? [],
+            'modules' => $material->modules ?? [],
+            'quiz_questions' => $sanitizedQuiz,
+            'has_quiz' => count($sanitizedQuiz) > 0,
+            'quiz_question_count' => count($sanitizedQuiz),
+            'passing_score' => $passingScore,
+            'practice_task' => $material->practice_task,
             'is_official' => (bool) $material->is_official,
             'is_owner' => !$material->is_official && (int) $material->created_by_user_id === $userId,
             'created_at' => $material->created_at?->toISOString(),
@@ -56,6 +74,12 @@ class EducationMaterialController extends Controller
                 'personal_note' => $progress?->personal_note ?? '',
                 'started_at' => $progress?->started_at?->toISOString(),
                 'completed_at' => $progress?->completed_at?->toISOString(),
+                'quiz_score' => $progress?->quiz_score !== null ? (int) $progress->quiz_score : null,
+                'quiz_attempts' => (int) ($progress?->quiz_attempts ?? 0),
+                'quiz_passed' => (bool) ($progress?->quiz_passed ?? false),
+                'quiz_answers' => $progress?->quiz_answers ?? [],
+                'practice_completed' => (bool) ($progress?->practice_completed ?? false),
+                'practice_submission' => $progress?->practice_submission ?? '',
             ],
         ];
     }
@@ -361,7 +385,17 @@ class EducationMaterialController extends Controller
             'education_material_id' => $educationMaterial->id,
         ]);
 
+        $hasQuiz = is_array($educationMaterial->quiz_questions) && count($educationMaterial->quiz_questions) > 0;
+        $passingScore = (int) ($educationMaterial->passing_score ?? 70);
+
         if (array_key_exists('status', $validated)) {
+            if ($validated['status'] === 'completed' && $hasQuiz && !$progress->quiz_passed) {
+                return response()->json([
+                    'status' => false,
+                    'message' => "Selesaikan latihan pemahaman dengan nilai lebih dari {$passingScore} terlebih dahulu untuk lulus course ini.",
+                ], 422);
+            }
+
             $progress->status = $validated['status'];
             if ($validated['status'] === 'in_progress' && !$progress->started_at) {
                 $progress->started_at = now();
@@ -391,6 +425,151 @@ class EducationMaterialController extends Controller
         return response()->json([
             'status' => true,
             'message' => 'Progres belajar berhasil diperbarui.',
+            'data' => $this->formatMaterial($educationMaterial, $progress, $userId),
+            'meta' => [
+                'stats' => $this->buildStats($userId),
+            ],
+        ]);
+    }
+
+    public function submitQuiz(Request $request, EducationMaterial $educationMaterial)
+    {
+        $this->ensureStudent($request);
+        $userId = (int) $request->user()->id;
+
+        $canView = ($educationMaterial->is_official && $educationMaterial->is_published)
+            || ((int) $educationMaterial->created_by_user_id === $userId);
+        abort_unless($canView, 403, 'Anda tidak memiliki akses ke materi edukasi ini.');
+
+        $questions = is_array($educationMaterial->quiz_questions) ? array_values($educationMaterial->quiz_questions) : [];
+        if (count($questions) === 0) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Materi ini tidak memiliki soal latihan.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'answers' => ['required', 'array', 'size:' . count($questions)],
+            'answers.*' => ['required', 'integer', 'min:0'],
+        ]);
+
+        $answers = array_map('intval', array_values($validated['answers']));
+        $correctCount = 0;
+        $results = [];
+
+        foreach ($questions as $idx => $q) {
+            $selected = $answers[$idx] ?? -1;
+            $correctIdx = (int) ($q['correct_index'] ?? 0);
+            $isCorrect = $selected === $correctIdx;
+            if ($isCorrect) {
+                $correctCount++;
+            }
+            $results[] = [
+                'index' => $idx,
+                'selected_index' => $selected,
+                'correct_index' => $correctIdx,
+                'is_correct' => $isCorrect,
+                'explanation' => $q['explanation'] ?? '',
+            ];
+        }
+
+        $total = count($questions);
+        $score = (int) round(($correctCount / $total) * 100);
+        $passingScore = (int) ($educationMaterial->passing_score ?? 70);
+        // Syarat PM: nilai HARUS lebih dari 70 (> 70) baru dinyatakan lulus
+        $passed = $score > $passingScore;
+
+        $progress = StudentMaterialProgress::firstOrNew([
+            'user_id' => $userId,
+            'education_material_id' => $educationMaterial->id,
+        ]);
+
+        if (!$progress->started_at) {
+            $progress->started_at = now();
+        }
+        $progress->quiz_attempts = (int) ($progress->quiz_attempts ?? 0) + 1;
+        $progress->quiz_answers = $answers;
+
+        if ($passed) {
+            $progress->quiz_passed = true;
+            $progress->quiz_score = max((int) ($progress->quiz_score ?? 0), $score);
+            $progress->status = 'completed';
+            if (!$progress->completed_at) {
+                $progress->completed_at = now();
+            }
+        } else {
+            if (!$progress->quiz_passed) {
+                $progress->quiz_score = $score;
+                $progress->quiz_passed = false;
+                $progress->status = 'in_progress';
+                $progress->completed_at = null;
+            }
+        }
+
+        $progress->save();
+
+        $message = $passed
+            ? "Selamat! Nilai latihanmu {$score}/100 (> {$passingScore}). Kamu dinyatakan LULUS course ini!"
+            : "Nilai latihanmu {$score}/100. Diperlukan nilai lebih dari {$passingScore} untuk lulus course ini. Silakan pelajari ulang materi dan coba lagi.";
+
+        return response()->json([
+            'status' => true,
+            'message' => $message,
+            'quiz_result' => [
+                'score' => $score,
+                'passed' => $passed,
+                'passing_score' => $passingScore,
+                'correct_count' => $correctCount,
+                'total_questions' => $total,
+                'results' => $results,
+            ],
+            'data' => $this->formatMaterial($educationMaterial, $progress, $userId),
+            'meta' => [
+                'stats' => $this->buildStats($userId),
+            ],
+        ]);
+    }
+
+    public function submitPractice(Request $request, EducationMaterial $educationMaterial)
+    {
+        $this->ensureStudent($request);
+        $userId = (int) $request->user()->id;
+
+        $canView = ($educationMaterial->is_official && $educationMaterial->is_published)
+            || ((int) $educationMaterial->created_by_user_id === $userId);
+        abort_unless($canView, 403, 'Anda tidak memiliki akses ke materi edukasi ini.');
+
+        $validated = $request->validate([
+            'practice_completed' => ['required', 'boolean'],
+            'practice_submission' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $progress = StudentMaterialProgress::firstOrNew([
+            'user_id' => $userId,
+            'education_material_id' => $educationMaterial->id,
+        ]);
+
+        if (!$progress->started_at) {
+            $progress->started_at = now();
+        }
+        if (!$progress->status || $progress->status === 'not_started') {
+            $progress->status = 'in_progress';
+        }
+
+        $progress->practice_completed = (bool) $validated['practice_completed'];
+        if (array_key_exists('practice_submission', $validated)) {
+            $progress->practice_submission = $validated['practice_submission'] !== null
+                ? trim((string) $validated['practice_submission'])
+                : null;
+        }
+        $progress->save();
+
+        return response()->json([
+            'status' => true,
+            'message' => $progress->practice_completed
+                ? 'Tugas praktik berhasil ditandai selesai!'
+                : 'Status tugas praktik diperbarui.',
             'data' => $this->formatMaterial($educationMaterial, $progress, $userId),
             'meta' => [
                 'stats' => $this->buildStats($userId),

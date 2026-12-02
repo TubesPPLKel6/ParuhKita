@@ -28,6 +28,10 @@ class EducationMaterial extends Model
         'estimated_minutes',
         'summary',
         'content',
+        'modules',
+        'quiz_questions',
+        'practice_task',
+        'passing_score',
         'resource_url',
         'key_takeaways',
         'is_published',
@@ -37,7 +41,11 @@ class EducationMaterial extends Model
         'is_official' => 'boolean',
         'is_published' => 'boolean',
         'estimated_minutes' => 'integer',
+        'passing_score' => 'integer',
         'key_takeaways' => 'array',
+        'modules' => 'array',
+        'quiz_questions' => 'array',
+        'practice_task' => 'array',
     ];
 
     public function creator()
