@@ -68,4 +68,26 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudentPortfolio::class);
     }
+
+    public function userBadges()
+    {
+        return $this->hasMany(UserBadge::class);
+    }
+
+    public function badges()
+    {
+        return $this->belongsToMany(Badge::class, 'user_badges')
+            ->withPivot('awarded_at')
+            ->withTimestamps();
+    }
+
+    public function workLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class, 'user_id');
+    }
+
+    public function merchantWorkLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class, 'merchant_id');
+    }
 }

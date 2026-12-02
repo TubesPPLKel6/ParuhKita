@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, ShieldAlert, Search, Users, X } from 'lucide-react';
+import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
@@ -17,6 +17,7 @@ const NAV_ITEMS = [
   { key: 'Komunitas', icon: Users, to: '/komunitas' },
   { key: 'Log Aktivitas', icon: History, to: '/log-aktivitas' },
   { key: 'Lapor masalah', icon: ShieldAlert, to: '/lapor-masalah' },
+  { key: 'Logbook kerja', icon: NotebookPen, to: '/logbook-kerja' },
 ];
 
 function initialsOf(name) {
