@@ -227,6 +227,8 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::put('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'update']);
     Route::delete('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'destroy']);
     Route::patch('/education-materials/{educationMaterial}/progress', [EducationMaterialController::class, 'updateProgress']);
+    Route::post('/education-materials/{educationMaterial}/submit-quiz', [EducationMaterialController::class, 'submitQuiz']);
+    Route::post('/education-materials/{educationMaterial}/practice', [EducationMaterialController::class, 'submitPractice']);
 
     // --- KOMUNITAS MAHASISWA (TUB-186) ---
     Route::get('/communities', [CommunityController::class, 'index']);
