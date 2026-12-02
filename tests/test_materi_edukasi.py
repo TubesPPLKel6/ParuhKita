@@ -1,12 +1,12 @@
 """
 Pengujian fungsional Selenium - ParuhKita (TUB-177: Materi Edukasi Kesiapan Kerja)
-Halaman : http://localhost:5173/materi-edukasi
+Halaman : http://localhost:5173/materi-edukasi & http://localhost:5173/materi-edukasi/:id
 Akun    : mahasiswa@paruhkita.test / password123
 
 Prasyarat:
     pip install pytest selenium
     Backend Laravel (port 8000) dan Frontend Vite (port 5173) berjalan.
-    Seeder EducationMaterialSeeder sudah dijalankan.
+    Migrasi terbaru & Seeder EducationMaterialSeeder sudah dijalankan.
 
 Jalankan semua : pytest tests/test_materi_edukasi.py -v
 Satu kasus     : pytest tests/test_materi_edukasi.py -v -k EDU_001
@@ -61,12 +61,20 @@ EDU_CONTENT = (By.ID, "edu-content")
 EDU_URL = (By.ID, "edu-url")
 DIALOG_SUBMIT = (By.CSS_SELECTOR, "section[role='dialog'] button[type='submit']")
 
-# Detail Modal
-DETAIL_TITLE = (By.ID, "education-detail-title")
+# Halaman Detail Course (/materi-edukasi/:id)
+DETAIL_HEADING = (By.TAG_NAME, "h1")
 PERSONAL_NOTE = (By.ID, "personal-note-input")
-BTN_SIMPAN_CATATAN = (By.XPATH, "//section[@role='dialog']//button[contains(., 'Simpan Catatan')]")
-BTN_TANDAI_SELESAI = (By.XPATH, "//section[@role='dialog']//button[contains(., 'Tandai Selesai')]")
-BTN_TUTUP_DETAIL = (By.CSS_SELECTOR, "button[aria-label='Tutup detail materi']")
+BTN_SIMPAN_CATATAN = (By.XPATH, "//button[contains(., 'Simpan Catatan')]")
+TAB_LATIHAN = (By.XPATH, "//nav[@aria-label='Bagian course']//button[contains(., 'Latihan Pemahaman')]")
+TAB_PRAKTIK = (By.XPATH, "//nav[@aria-label='Bagian course']//button[contains(., 'Tugas Praktik')]")
+BTN_KIRIM_KUIS = (By.XPATH, "//button[contains(., 'Kirim Jawaban Latihan')]")
+BTN_ULANGI_KUIS = (By.XPATH, "//button[contains(., 'Ulangi Latihan')]")
+HASIL_LATIHAN = (By.CSS_SELECTOR, "div[role='region'][aria-label='Hasil Latihan']")
+PRACTICE_NOTE = (By.ID, "practice-submission-input")
+BTN_SIMPAN_PRAKTIK = (
+    By.XPATH,
+    "//button[contains(., 'Tandai Tugas Praktik Selesai') or contains(., 'Simpan Pembaruan Tugas')]",
+)
 
 
 # --------------------------------------------------------------------------
@@ -148,6 +156,15 @@ def buka_materi_edukasi(d):
 
 def kartu_materi_dengan_judul(judul):
     return (By.XPATH, f"//article[.//h3[contains(normalize-space(), '{judul}')]]")
+
+
+def buka_course_dari_katalog(d, judul_target):
+    card = tunggu(d, kartu_materi_dengan_judul(judul_target))
+    klik_elemen(d, card.find_element(By.XPATH, ".//a[contains(., 'Pelajari')]"))
+    WebDriverWait(d, TIMEOUT).until(lambda x: re.search(r"/materi-edukasi/\d+", x.current_url))
+    WebDriverWait(d, TIMEOUT).until(
+        lambda x: judul_target in x.find_element(*DETAIL_HEADING).text
+    )
 
 
 # --------------------------------------------------------------------------
@@ -242,40 +259,25 @@ def test_EDU_002_filter_kategori_dan_pencarian(halaman):
 
 
 # ==========================================================================
-# TC.EDU.003  Baca detail materi, simpan catatan pribadi & tandai selesai
+# TC.EDU.003  Buka halaman course tersendiri, baca modul & simpan catatan
 # ==========================================================================
-def test_EDU_003_detail_materi_catatan_dan_tandai_selesai(halaman):
-    """Membuka detail materi resmi, menulis catatan pribadi, dan menandai selesai."""
+def test_EDU_003_halaman_course_modul_dan_catatan_pribadi(halaman):
+    """Klik Pelajari membuka halaman course tersendiri (/materi-edukasi/:id) dan menyimpan catatan."""
     d = halaman
     judul_target = "Struktur CV ATS-Friendly untuk Mahasiswa Tanpa Pengalaman"
-    card = tunggu(d, kartu_materi_dengan_judul(judul_target))
-    klik_elemen(d, card.find_element(By.XPATH, ".//button[contains(., 'Pelajari')]"))
+    buka_course_dari_katalog(d, judul_target)
 
-    tunggu(d, DETAIL_TITLE)
-    assert judul_target in d.find_element(*DETAIL_TITLE).text
+    body = d.find_element(By.TAG_NAME, "body").text
+    assert "Modul Pembelajaran Terstruktur" in body
+    assert "Modul 1:" in body
 
     catatan_unik = f"Catatan Selenium TUB-177 ({int(time.time())})"
     isi(d, tunggu(d, PERSONAL_NOTE), catatan_unik)
     klik(d, BTN_SIMPAN_CATATAN)
     tunggu(d, TOAST)
 
-    # Tunggu sampai busy=false lalu klik Tandai Selesai bila belum berstatus Selesai
-    selesai_btns = d.find_elements(*BTN_TANDAI_SELESAI)
-    if selesai_btns:
-        WebDriverWait(d, TIMEOUT).until(
-            lambda x: x.find_element(*BTN_TANDAI_SELESAI).is_enabled()
-        )
-        klik(d, BTN_TANDAI_SELESAI)
-        WebDriverWait(d, TIMEOUT).until(
-            lambda x: "Pelajari Ulang" in x.find_element(*DIALOG).text
-        )
-
-    klik(d, BTN_TUTUP_DETAIL)
-    WebDriverWait(d, TIMEOUT).until(EC.invisibility_of_element_located(DIALOG))
-
     buka_materi_edukasi(d)
     card_after = tunggu(d, kartu_materi_dengan_judul(judul_target))
-    assert "Selesai" in card_after.text
     assert "Ada catatan" in card_after.text
 
 
@@ -456,11 +458,10 @@ def test_EDU_012_estimasi_menit_melebihi_batas_ditolak(halaman):
 # TC.EDU.013  Negatif BVA: Catatan pribadi > 1000 karakter terpotong di 1000
 # ==========================================================================
 def test_EDU_013_catatan_pribadi_melebihi_1000_karakter_dipotong(halaman):
-    """BVA panjang teks: mengetik 1005 karakter ke catatan pribadi hanya menerima 1000."""
+    """BVA panjang teks: mengetik 1005 karakter ke catatan pribadi di halaman course hanya menerima 1000."""
     d = halaman
     judul_target = "Struktur CV ATS-Friendly untuk Mahasiswa Tanpa Pengalaman"
-    card = tunggu(d, kartu_materi_dengan_judul(judul_target))
-    klik_elemen(d, card.find_element(By.XPATH, ".//button[contains(., 'Pelajari')]"))
+    buka_course_dari_katalog(d, judul_target)
 
     note_field = tunggu(d, PERSONAL_NOTE)
     isi(d, note_field, "A" * 1000 + "BBBBB")
@@ -468,7 +469,7 @@ def test_EDU_013_catatan_pribadi_melebihi_1000_karakter_dipotong(halaman):
     nilai_akhir = note_field.get_attribute("value")
     assert len(nilai_akhir) == 1000, f"Panjang catatan seharusnya 1000, bukan {len(nilai_akhir)}"
     assert "B" not in nilai_akhir
-    assert "1000/1000 karakter" in d.find_element(*DIALOG).text
+    assert "1000/1000 karakter" in d.find_element(By.TAG_NAME, "body").text
 
 
 # ==========================================================================
@@ -497,3 +498,80 @@ def test_EDU_015_api_materi_edukasi_tanpa_token_ditolak():
         status_code = e.code
 
     assert status_code in (401, 403), f"Expected 401/403, got {status_code}"
+
+
+# ==========================================================================
+# TC.EDU.016  Negatif BVA Kuis: Nilai <= 70 (50/100) dinyatakan Belum Lulus
+# ==========================================================================
+def test_EDU_016_kuis_nilai_kurang_atau_sama_70_belum_lulus(halaman):
+    """Menjawab latihan dengan nilai 50 (<= 70) harus menampilkan status Belum Lulus."""
+    d = halaman
+    judul_target = "Struktur CV ATS-Friendly untuk Mahasiswa Tanpa Pengalaman"
+    buka_course_dari_katalog(d, judul_target)
+
+    klik(d, TAB_LATIHAN)
+    tunggu(d, BTN_KIRIM_KUIS)
+
+    # Jawaban benar untuk course ini: [0, 1, 0, 1]. Pilih [0, 1, 2, 3] -> 2/4 benar (50/100)
+    for q_idx, opt_idx in enumerate([0, 1, 2, 3]):
+        klik(d, (By.CSS_SELECTOR, f"input[name='quiz-q-{q_idx}'][value='{opt_idx}']"))
+
+    klik(d, BTN_KIRIM_KUIS)
+    hasil = tunggu(d, HASIL_LATIHAN)
+    assert "Belum Lulus" in hasil.text
+    assert "50" in hasil.text
+
+
+# ==========================================================================
+# TC.EDU.017  Positif Kuis: Nilai > 70 (100/100) otomatis lulus course
+# ==========================================================================
+def test_EDU_017_kuis_nilai_lebih_dari_70_lulus_course(halaman):
+    """Menjawab latihan dengan nilai > 70 (100/100) otomatis menandai course LULUS & Selesai."""
+    d = halaman
+    judul_target = "Struktur CV ATS-Friendly untuk Mahasiswa Tanpa Pengalaman"
+    buka_course_dari_katalog(d, judul_target)
+
+    klik(d, TAB_LATIHAN)
+    tunggu(d, BTN_KIRIM_KUIS)
+
+    # Jawaban benar: [0, 1, 0, 1] -> 4/4 benar (100/100 > 70)
+    for q_idx, opt_idx in enumerate([0, 1, 0, 1]):
+        klik(d, (By.CSS_SELECTOR, f"input[name='quiz-q-{q_idx}'][value='{opt_idx}']"))
+
+    klik(d, BTN_KIRIM_KUIS)
+    hasil = tunggu(d, HASIL_LATIHAN)
+    assert "LULUS Course Ini" in hasil.text
+    assert "100" in hasil.text
+
+    buka_materi_edukasi(d)
+    card_after = tunggu(d, kartu_materi_dengan_judul(judul_target))
+    assert "Selesai" in card_after.text
+    assert "Nilai 100/100" in card_after.text
+
+
+# ==========================================================================
+# TC.EDU.018  Positif Tugas Praktik: Tautan CV & tandai tugas praktik selesai
+# ==========================================================================
+def test_EDU_018_tugas_praktik_cv_dan_tandai_selesai(halaman):
+    """Tab Tugas Praktik menampilkan tautan ke /cv dan menyimpan status selesai."""
+    d = halaman
+    judul_target = "Struktur CV ATS-Friendly untuk Mahasiswa Tanpa Pengalaman"
+    buka_course_dari_katalog(d, judul_target)
+
+    klik(d, TAB_PRAKTIK)
+    tunggu(d, PRACTICE_NOTE)
+
+    link_cv = d.find_element(By.CSS_SELECTOR, "a[href='/cv']")
+    assert link_cv.is_displayed()
+
+    isi(
+        d,
+        d.find_element(*PRACTICE_NOTE),
+        f"Sudah memperbarui profil dan CV ATS sesuai ketentuan ({int(time.time())}).",
+    )
+    klik(d, BTN_SIMPAN_PRAKTIK)
+    tunggu(d, TOAST)
+
+    WebDriverWait(d, TIMEOUT).until(
+        lambda x: "Tugas Selesai" in x.find_element(By.TAG_NAME, "body").text
+    )
