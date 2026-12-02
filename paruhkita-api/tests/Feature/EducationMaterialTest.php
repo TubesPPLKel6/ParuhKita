@@ -129,19 +129,72 @@ class EducationMaterialTest extends TestCase
         $student = $this->createStudent();
         $official = EducationMaterial::where('is_official', true)->firstOrFail();
 
-        $res = $this->actingAs($student, 'sanctum')
+        // Manual completion before passing quiz must be rejected (422)
+        $this->actingAs($student, 'sanctum')
             ->patchJson("/api/v1/education-materials/{$official->id}/progress", [
                 'status' => 'completed',
+            ])
+            ->assertStatus(422);
+
+        $res = $this->actingAs($student, 'sanctum')
+            ->patchJson("/api/v1/education-materials/{$official->id}/progress", [
+                'status' => 'in_progress',
                 'is_bookmarked' => true,
                 'personal_note' => 'Sudah saya terapkan pada CV ParuhKita.',
             ]);
 
         $res->assertOk()
-            ->assertJsonPath('data.progress.status', 'completed')
+            ->assertJsonPath('data.progress.status', 'in_progress')
             ->assertJsonPath('data.progress.is_bookmarked', true)
             ->assertJsonPath('data.progress.personal_note', 'Sudah saya terapkan pada CV ParuhKita.')
-            ->assertJsonPath('meta.stats.completed_count', 1)
+            ->assertJsonPath('meta.stats.in_progress_count', 1)
             ->assertJsonPath('meta.stats.bookmarked_count', 1);
+    }
+
+    public function test_student_must_score_above_70_on_quiz_to_pass_and_can_complete_practice(): void
+    {
+        $this->seed(EducationMaterialSeeder::class);
+        $student = $this->createStudent('quiz@paruhkita.test');
+        $official = EducationMaterial::where('slug', 'struktur-cv-ats-friendly-mahasiswa')->firstOrFail();
+
+        // Correct indices for struktur-cv-ats-friendly-mahasiswa: [0, 1, 0, 1]
+        // 1. Score 50 (<= 70) -> NOT passed, status stays in_progress
+        $failRes = $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/education-materials/{$official->id}/submit-quiz", [
+                'answers' => [0, 1, 2, 3],
+            ]);
+
+        $failRes->assertOk()
+            ->assertJsonPath('quiz_result.score', 50)
+            ->assertJsonPath('quiz_result.passed', false)
+            ->assertJsonPath('data.progress.quiz_passed', false)
+            ->assertJsonPath('data.progress.status', 'in_progress')
+            ->assertJsonPath('meta.stats.completed_count', 0);
+
+        // 2. Score 75 (> 70) -> PASSED, status automatically becomes completed
+        $passRes = $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/education-materials/{$official->id}/submit-quiz", [
+                'answers' => [0, 1, 0, 3],
+            ]);
+
+        $passRes->assertOk()
+            ->assertJsonPath('quiz_result.score', 75)
+            ->assertJsonPath('quiz_result.passed', true)
+            ->assertJsonPath('data.progress.quiz_passed', true)
+            ->assertJsonPath('data.progress.quiz_score', 75)
+            ->assertJsonPath('data.progress.status', 'completed')
+            ->assertJsonPath('meta.stats.completed_count', 1);
+
+        // 3. Submit practice task
+        $practiceRes = $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/education-materials/{$official->id}/practice", [
+                'practice_completed' => true,
+                'practice_submission' => 'Sudah update profil dan CV ATS utama.',
+            ]);
+
+        $practiceRes->assertOk()
+            ->assertJsonPath('data.progress.practice_completed', true)
+            ->assertJsonPath('data.progress.practice_submission', 'Sudah update profil dan CV ATS utama.');
     }
 
     public function test_merchant_cannot_access_student_education_materials(): void

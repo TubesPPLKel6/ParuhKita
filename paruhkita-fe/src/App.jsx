@@ -10,6 +10,7 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import KesiapanKarier from './pages/student/KesiapanKarier';
 import MateriEdukasi from './pages/student/MateriEdukasi';
+import MateriEdukasiDetail from './pages/student/MateriEdukasiDetail';
 import CariLowongan from './pages/student/CariLowongan';
 import DetailLowongan from './pages/student/DetailLowongan';
 import LamarLowongan from './pages/student/LamarLowongan';
@@ -310,6 +311,16 @@ export default function App() {
               <ProtectedRoute allowedRoles={['mahasiswa']}>
                 <AppLayout>
                   <MateriEdukasi />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/materi-edukasi/:materialId"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout>
+                  <MateriEdukasiDetail />
                 </AppLayout>
               </ProtectedRoute>
             }

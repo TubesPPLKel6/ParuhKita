@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  Award,
   BookOpen,
   Bookmark,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Edit3,
   Eye,
@@ -26,7 +28,6 @@ import {
   LEVEL_LABELS,
   PROGRESS_BADGES,
 } from '../../components/student/education/educationConstants';
-import EducationDetailModal from '../../components/student/education/EducationDetailModal';
 import EducationFormModal from '../../components/student/education/EducationFormModal';
 
 const EMPTY_STATS = {
@@ -56,7 +57,6 @@ export default function MateriEdukasi() {
   const [search, setSearch] = useState('');
 
   // Modals & notifications
-  const [activeMaterial, setActiveMaterial] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState(null);
   const [formError, setFormError] = useState('');
@@ -118,9 +118,6 @@ export default function MateriEdukasi() {
         setMaterials((prev) =>
           prev.map((item) => (item.id === materialId ? updated : item))
         );
-        if (activeMaterial?.id === materialId) {
-          setActiveMaterial(updated);
-        }
         if (response.data.meta?.stats) {
           setStats(response.data.meta.stats);
         }
@@ -178,9 +175,6 @@ export default function MateriEdukasi() {
     setBusy(true);
     try {
       const res = await api.delete(`/v1/education-materials/${item.id}`);
-      if (activeMaterial?.id === item.id) {
-        setActiveMaterial(null);
-      }
       setToast({ text: res.data.message || 'Materi berhasil dihapus.', type: 'success' });
       await loadMaterials();
     } catch (err) {
@@ -485,7 +479,12 @@ export default function MateriEdukasi() {
 
                   <div>
                     <h3 className="text-sm font-extrabold text-[#03045E] leading-snug line-clamp-2">
-                      {item.title}
+                      <Link
+                        to={`/materi-edukasi/${item.id}`}
+                        className="hover:text-[#023E8A] transition"
+                      >
+                        {item.title}
+                      </Link>
                     </h3>
                     <p className="text-xs text-[#536B82] mt-1.5 leading-relaxed line-clamp-3">
                       {item.summary}
@@ -504,6 +503,26 @@ export default function MateriEdukasi() {
                     <span className="bg-[#F6F9FC] px-2 py-0.5 rounded-md border border-[#D8E5EE]">
                       {LEVEL_LABELS[item.level] || item.level}
                     </span>
+                    {item.has_quiz && (
+                      <span className="inline-flex items-center gap-1 bg-sky-50 text-[#023E8A] px-2 py-0.5 rounded-md border border-sky-200 font-semibold">
+                        <Award className="w-3 h-3" />
+                        {item.progress?.quiz_score !== null && item.progress?.quiz_score !== undefined
+                          ? `Nilai ${item.progress.quiz_score}/100`
+                          : `Kuis > ${item.passing_score ?? 70}`}
+                      </span>
+                    )}
+                    {item.practice_task && (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${
+                          item.progress?.practice_completed
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        <ClipboardCheck className="w-3 h-3" />
+                        {item.progress?.practice_completed ? 'Praktik Selesai' : 'Ada Tugas Praktik'}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -518,14 +537,13 @@ export default function MateriEdukasi() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveMaterial(item)}
+                    <Link
+                      to={`/materi-edukasi/${item.id}`}
                       className="flex-1 py-2 px-3 rounded-xl bg-[#023E8A] hover:bg-[#03045E] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Pelajari</span>
-                    </button>
+                    </Link>
 
                     {item.is_owner && (
                       <>
@@ -554,14 +572,6 @@ export default function MateriEdukasi() {
           })}
         </section>
       )}
-
-      {/* Detail Modal */}
-      <EducationDetailModal
-        material={activeMaterial}
-        busy={busy}
-        onClose={() => setActiveMaterial(null)}
-        onUpdateProgress={handleUpdateProgress}
-      />
 
       {/* Create / Edit Personal Material Modal */}
       <EducationFormModal
