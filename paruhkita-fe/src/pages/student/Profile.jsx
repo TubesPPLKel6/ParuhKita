@@ -21,9 +21,12 @@ import {
   ArrowRight,
   ExternalLink,
   Trash2,
-  Award,
-  Download
+  Trophy,
+  Download,
+  LockKeyhole,
 } from 'lucide-react';
+import RankPill from '../../components/student/RankPill';
+import BadgeVisual from '../../components/badges/BadgeVisual';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -65,6 +68,11 @@ export default function Profile() {
   const [skills, setSkills] = useState([]);
   const [newSkill, setNewSkill] = useState('');
   const [availabilities, setAvailabilities] = useState([]);
+  const [badgeData, setBadgeData] = useState({ earned_badges: [], locked_badges: [], earned_count: 0 });
+  const [rankData, setRankData] = useState({
+    current_rank: null,
+    badge_stats: { completed_part_times: 0, total_applications: 0 },
+  });
 
   // Pengalaman Kerja & Organisasi (untuk generate CV & Portofolio)
   const [experiences, setExperiences] = useState([]);
@@ -117,6 +125,10 @@ export default function Profile() {
         setPhotoUrl(p.photo_url ? `http://127.0.0.1:8000${p.photo_url}` : '');
         setSkills(d.skills || []);
         setAvailabilities(d.availabilities || []);
+        setRankData({
+          current_rank: d.current_rank || null,
+          badge_stats: d.badge_stats || { completed_part_times: 0, total_applications: 0 },
+        });
         const expData = p.experiences;
         setExperiences(
           Array.isArray(expData) ? expData : (typeof expData === 'string' ? (() => { try { return JSON.parse(expData); } catch { return []; } })() : [])
@@ -125,6 +137,20 @@ export default function Profile() {
         setPortfolioProjects(
           Array.isArray(projData) ? projData : (typeof projData === 'string' ? (() => { try { return JSON.parse(projData); } catch { return []; } })() : [])
         );
+
+        try {
+          const badgeRes = await api.get('/v1/student/badges', { signal });
+          if (badgeRes.data?.status) {
+            const nextBadgeData = badgeRes.data.data || { earned_badges: [], locked_badges: [], earned_count: 0 };
+            setBadgeData(nextBadgeData);
+            setRankData({
+              current_rank: nextBadgeData.current_rank || null,
+              badge_stats: nextBadgeData.badge_stats || { completed_part_times: 0, total_applications: 0 },
+            });
+          }
+        } catch (badgeError) {
+          if (!signal?.aborted) console.error('Error fetching badges:', badgeError);
+        }
       }
     } catch (err) {
       if (signal?.aborted || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
@@ -309,6 +335,10 @@ export default function Profile() {
     }
   };
 
+  const tierBadges = [...badgeData.earned_badges, ...badgeData.locked_badges]
+    .filter((badge, index, list) => list.findIndex((item) => item.id === badge.id) === index)
+    .sort((a, b) => (a.tier_level || 0) - (b.tier_level || 0));
+
   if (loading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center">
@@ -431,6 +461,95 @@ export default function Profile() {
         </div>
       </div>
 
+      {/* ============================================================ */}
+      {/* TINGKATAN & BADGE AKUN (TUB-180)                              */}
+      {/* ============================================================ */}
+      <section className="bg-white rounded-2xl border border-[#D8E5EE] p-6 sm:p-8 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#102C4D] flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-[#F59E0B]" />
+              <span>Tingkatan &amp; Badge Akun</span>
+            </h2>
+            <p className="text-xs text-[#536B82] mt-1 max-w-xl leading-relaxed">
+              Rank akunmu meningkat otomatis berdasarkan pekerjaan part-time yang selesai dan jumlah lamaran yang kamu kirim.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-xs font-bold text-[#B45309]">
+              {badgeData.earned_count || 0} Badge
+            </span>
+            {rankData.current_rank ? (
+              <RankPill rank={rankData.current_rank} size="md" solid />
+            ) : (
+              <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-500">
+                Belum ada rank
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#7E90A1]">Pekerjaan Part-Time Selesai</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#023E8A]">{rankData.badge_stats?.completed_part_times || 0}</p>
+            <p className="mt-1 text-[11px] text-[#536B82]">Dihitung dari lamaran diterima yang memiliki logbook terverifikasi.</p>
+          </div>
+          <div className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#7E90A1]">Jumlah Melamar (Apply)</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#023E8A]">{rankData.badge_stats?.total_applications || 0}</p>
+            <p className="mt-1 text-[11px] text-[#536B82]">Total seluruh lamaran yang pernah kamu kirim melalui ParuhKita.</p>
+          </div>
+        </div>
+
+        {tierBadges.length > 0 ? (
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#536B82] mb-3">Daftar Lencana</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {tierBadges.map((badge) => {
+                const isCurrent = rankData.current_rank?.id === badge.id;
+                const earned = badgeData.earned_badges.find((item) => item.id === badge.id);
+                const isEarned = Boolean(earned);
+                const color = badge.color || '#2563EB';
+                return (
+                  <div
+                    key={badge.id}
+                    className="flex items-center gap-3 rounded-xl border px-3 py-2.5"
+                    style={{
+                      borderColor: color,
+                      borderWidth: isCurrent ? '2px' : '1px',
+                      backgroundColor: `${color}14`,
+                    }}
+                  >
+                    <BadgeVisual
+                      color={color}
+                      iconName={badge.icon_name}
+                      iconPath={badge.icon_path}
+                      size="sm"
+                      solid
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-[#102C4D]">{badge.name}</p>
+                    </div>
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+                      style={{ color, backgroundColor: `${color}1F` }}
+                    >
+                      {!isEarned && <LockKeyhole className="h-3 w-3" aria-hidden="true" />}
+                      {isCurrent ? 'Aktif' : isEarned ? 'Diperoleh' : 'Terkunci'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-[#E8F0F5] bg-[#F6F9FC] px-4 py-4 text-xs text-[#7E90A1]">
+            Belum ada badge yang tersedia.
+          </p>
+        )}
+      </section>
+
       {/* Main Profile Form */}
       <form onSubmit={handleProfileSubmit} className="space-y-8">
 
@@ -461,7 +580,13 @@ export default function Profile() {
           </div>
 
           <div>
-            <h2 className="text-base font-bold text-[#102C4D]">Foto Profil</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-[#102C4D]">Foto Profil</h2>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-sm font-bold text-[#023E8A]">{profile.name || 'Mahasiswa ParuhKita'}</p>
+              <RankPill rank={rankData.current_rank} size="xs" showName={false} solid />
+            </div>
             <p className="text-xs text-[#536B82] mt-1">
               Gunakan foto formal atau semi-formal yang jelas untuk ditampilkan di CV digital (JPG, PNG, atau WEBP, maks 2MB).
             </p>

@@ -1256,3 +1256,66 @@
 @media (max-width: 950px) { .verification-stat-grid { grid-template-columns: repeat(2, 1fr); }.verification-modal-body { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .verification-hero { align-items: flex-start; flex-direction: column; padding: 18px; }.verification-hero h1 { font-size: 23px; }.verification-hero-actions { width: 100%; }.verification-hero-actions button { flex: 1; justify-content: center; }.verification-stat-grid { grid-template-columns: 1fr; }.verification-filter-row { align-items: stretch; flex-direction: column; }.verification-filter-row select { min-width: 0; }.verification-table-footer { align-items: flex-start; flex-direction: column; }.verification-modal-body { padding: 16px; }.verification-detail-grid { grid-template-columns: 1fr; }.verification-tabs { overflow-x: auto; flex-wrap: nowrap; }.verification-tabs button { flex: 0 0 auto; } }
 .verification-readonly-state { display: grid; gap: 7px; justify-items: center; padding: 28px 16px; border: 1px solid #a7f3d0; border-radius: 10px; color: #047857; background: #ecfdf5; text-align: center; }.verification-readonly-state svg { color: #059669; }.verification-readonly-state strong { font-size: 12px; }.verification-readonly-state span { color: #536b82; font-size: 10px; }
+
+/* ===== Badge & Pencapaian (TUB-180) ===== */
+.admin-badge-card { overflow: hidden; border: 1px solid #d8e5ee; border-radius: 15px; background: #fff; box-shadow: 0 1px 3px #03045e0d; }
+.admin-badge-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid #e8f0f5; }
+.admin-badge-card-head h2 { margin: 0; color: #023e8a; font-size: 15px; font-weight: 800; }
+.admin-badge-card-head p { margin: 5px 0 0; color: #7e90a1; font-size: 11px; }
+.admin-badge-icon { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; color: #023e8a; background: #eaf6fb; flex-shrink: 0; }
+.admin-badge-icon img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+.admin-badge-icon.is-muted { color: #94a3b8; background: #eef2f6; filter: grayscale(1); }
+.admin-badge-table td { vertical-align: middle; }
+.admin-badge-table td:first-child { width: 64px; }
+.admin-badge-criteria-pill { display: inline-flex; padding: 4px 10px; border-radius: 999px; color: #09628e; background: #e7f8fc; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.admin-badge-tier-pill { display: inline-flex; padding: 4px 10px; border-radius: 999px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.admin-badge-row-actions { display: flex; align-items: center; gap: 6px; }
+.admin-badge-action-edit, .admin-badge-action-delete { display: inline-flex; min-height: 28px; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid #d8e5ee; border-radius: 8px; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; }
+.admin-badge-action-edit { color: #023e8a; }
+.admin-badge-action-edit:hover { border-color: #00b4d8; background: #effbfe; }
+.admin-badge-action-delete { color: #be123c; }
+.admin-badge-action-delete:hover { border-color: #fecdd3; background: #fff1f2; }
+.admin-badge-earned-cell { display: flex; align-items: center; gap: 9px; color: #102c4d; font-weight: 700; }
+.admin-badge-earned-cell .admin-badge-icon { width: 30px; height: 30px; border-radius: 9px; }
+.admin-badge-cancel-button { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 0 10px; border: 1px solid #fecdd3; border-radius: 999px; color: #be123c; background: #fff1f2; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.admin-badge-cancel-button:hover { background: #ffe4e6; }
+.admin-badge-count-pill { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; color: #023e8a; background: #eaf6fb; border: 1px solid #cfeaf5; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.admin-badge-info { display: flex; align-items: flex-start; gap: 11px; margin-top: 14px; padding: 14px 16px; border: 1px solid #cfeaf5; border-radius: 12px; color: #0b4f6c; background: #eaf6fb; }
+.admin-badge-info > svg { flex-shrink: 0; margin-top: 1px; color: #0096b4; }
+.admin-badge-info strong { display: block; color: #023e8a; font-size: 12px; }
+.admin-badge-info p { margin: 4px 0 0; font-size: 11px; line-height: 1.5; }
+.admin-badge-field-full { grid-column: 1 / -1; }
+.admin-badge-upload { display: flex; align-items: center; gap: 14px; }
+.admin-badge-upload-preview { display: grid; width: 64px; height: 64px; flex-shrink: 0; place-items: center; overflow: hidden; border: 1px dashed #b9e9f3; border-radius: 14px; color: #023e8a; background: #effbfe; }
+.admin-badge-upload-preview.is-default { color: #00b4d8; }
+.admin-badge-upload-preview img { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
+.admin-badge-upload-button { cursor: pointer; }
+.admin-badge-file-input { display: none; }
+.admin-badge-helper { margin: 0; color: #7e90a1; font-size: 10px; font-weight: 400; line-height: 1.5; }
+.admin-badge-upload .admin-badge-helper { margin-top: 6px; }
+.admin-badge-label-preview { margin-top: 7px; padding: 8px 10px; border: 1px dashed #cfeaf5; border-radius: 8px; color: #536b82; background: #f6f9fc; font-size: 10px; font-weight: 500; }
+.admin-badge-label-preview strong { color: #023e8a; }
+.admin-badge-confirm-modal { width: min(100%, 440px); }
+.admin-badge-confirm-title { display: flex; align-items: flex-start; gap: 12px; }
+.admin-badge-confirm-icon { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; border-radius: 50%; color: #e11d48; background: #ffe4e6; }
+.admin-badge-confirm-message { margin: 0 0 10px; color: #294765; font-size: 12px; line-height: 1.6; }
+.admin-badge-confirm-note { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 10px 12px; border-radius: 9px; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; font-size: 11px; line-height: 1.5; }
+.admin-badge-confirm-note svg { flex-shrink: 0; margin-top: 1px; }
+.admin-badge-danger-button { color: #fff !important; border-color: #e11d48 !important; background: #e11d48 !important; }
+.admin-badge-danger-button:hover:not(:disabled) { background: #be123c !important; }
+@media (max-width: 650px) { .admin-badge-card-head { align-items: flex-start; flex-direction: column; }.admin-badge-card-head .admin-button { width: 100%; }.admin-badge-info { flex-direction: column; } }
+.admin-badge-visual-preview { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px dashed #b9e9f3; border-radius: 12px; background: #f6f9fc; }
+.admin-badge-visual-name { margin: 0 0 3px; color: #023e8a; font-size: 13px; font-weight: 800; }
+.admin-badge-color-options { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.admin-badge-color-swatch { width: 34px; height: 34px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #d8e5ee; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.admin-badge-color-swatch:hover { transform: scale(1.06); }
+.admin-badge-color-swatch.is-selected { box-shadow: 0 0 0 3px #023e8a; }
+.admin-badge-icon-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.admin-badge-icon-option { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid #d8e5ee; border-radius: 9px; color: #536b82; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease; }
+.admin-badge-icon-option:hover { border-color: #00b4d8; color: #023e8a; }
+.admin-badge-icon-option.is-selected { border-color: #00b4d8; color: #023e8a; background: #effbfe; }
+.admin-badge-cancel-summary { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px; border: 1px solid #e8f0f5; border-radius: 10px; background: #f6f9fc; }
+.admin-badge-cancel-student { margin: 0; color: #102c4d; font-size: 13px; font-weight: 800; }
+.admin-badge-cancel-detail { margin: 3px 0 0; color: #536b82; font-size: 11px; }
+.admin-badge-reason-error { margin-top: 5px; color: #be123c; }
+@media (max-width: 650px) { .admin-badge-icon-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

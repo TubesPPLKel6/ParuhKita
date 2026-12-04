@@ -28,6 +28,7 @@ import PortfolioList from './pages/student/PortfolioList';
 import SavedJobs from './pages/student/SavedJobs';
 import Notifikasi from './pages/student/Notifikasi';
 import LaporMasalah from './pages/student/LaporMasalah';
+import LogbookKerja from './pages/student/LogbookKerja';
 import StudentActivityLog from './pages/student/StudentActivityLog';
 import Messages from './pages/Messages';
 
@@ -45,12 +46,14 @@ import DashboardSurveiMerchant from './pages/merchant/DashboardSurveiMerchant';
 import MerchantProfile from './pages/merchant/MerchantProfile';
 import MerchantSettings from './pages/merchant/MerchantSettings';
 import MerchantActivityLog from './pages/merchant/MerchantActivityLog';
+import MerchantLogbooks from './pages/merchant/MerchantLogbooks';
 import MerchantQuickReplyTemplates from './pages/merchant/MerchantQuickReplyTemplates';
 import AdminMerchantVerifications from './pages/admin/AdminMerchantVerifications';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminVerifications from './pages/admin/AdminVerifications';
 import PublicMerchantProfile from './pages/shared/PublicMerchantProfile';
 import AdminReferenceData from './pages/admin/AdminReferenceData';
+import AdminBadges from './pages/admin/AdminBadges';
 import AdminCampusForm from './pages/admin/AdminCampusForm';
 import AdminMasterForm from './pages/admin/AdminMasterForm';
 import AdminUsers from './pages/admin/AdminUsers';
@@ -188,13 +191,22 @@ export default function App() {
                 </MerchantLayout>
               </ProtectedRoute>
             }
-          />          <Route
+          />
+          <Route
             path="/merchant/settings"
             element={
               <ProtectedRoute allowedRoles={['merchant']}>
                 <MerchantLayout>
                   <MerchantSettings />
                 </MerchantLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/logbook-kerja"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantLogbooks />
               </ProtectedRoute>
             }
           />
@@ -243,6 +255,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <AdminLayout><AdminReferenceData /></AdminLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/badges"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminLayout><AdminBadges /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -430,6 +450,16 @@ export default function App() {
               <ProtectedRoute allowedRoles={['mahasiswa']}>
                 <AppLayout>
                   <LaporMasalah />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/logbook-kerja"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout>
+                  <LogbookKerja />
                 </AppLayout>
               </ProtectedRoute>
             }

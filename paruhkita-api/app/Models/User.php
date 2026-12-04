@@ -68,4 +68,100 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudentPortfolio::class);
     }
+
+    public function userBadges()
+    {
+        return $this->hasMany(UserBadge::class);
+    }
+
+    public function notifications()
+    {
+        return $this->hasMany(Notification::class);
+    }
+
+    public function badges()
+    {
+        return $this->belongsToMany(Badge::class, 'user_badges')
+            ->withPivot('awarded_at')
+            ->withTimestamps();
+    }
+
+    public function workLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class, 'user_id');
+    }
+
+    public function merchantWorkLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class, 'merchant_id');
+    }
+
+    /**
+     * Statistik pencapaian mahasiswa yang dipakai untuk evaluasi rank.
+     *
+     * @return array<string, int|float>
+     */
+    public function badgeMetrics(): array
+    {
+        $verifiedQuery = $this->workLogbooks()->where('status', 'verified');
+
+        $completedPartTimes = JobApplication::query()
+            ->where('user_id', $this->id)
+            ->whereIn('status', ['accepted', 'completed'])
+            ->whereHas('workLogbooks', fn ($query) => $query->where('status', 'verified'))
+            ->count();
+
+        return [
+            'completed_part_times' => $completedPartTimes,
+            'total_applications' => JobApplication::query()->where('user_id', $this->id)->count(),
+            'verified_shifts' => (clone $verifiedQuery)->count(),
+            'verified_hours' => (float) (clone $verifiedQuery)->sum('duration_hours'),
+        ];
+    }
+
+    /**
+     * Statistik ringkas untuk ditampilkan pada profil mahasiswa.
+     *
+     * @return array<string, int>
+     */
+    public function badgeStats(): array
+    {
+        $metrics = $this->badgeMetrics();
+
+        return [
+            'completed_part_times' => (int) $metrics['completed_part_times'],
+            'total_applications' => (int) $metrics['total_applications'],
+        ];
+    }
+
+    public function currentRankBadge(): ?Badge
+    {
+        return $this->badges()
+            ->orderByDesc('tier_level')
+            ->orderByDesc('criteria_target')
+            ->first();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function rankPayload(): ?array
+    {
+        $badge = $this->currentRankBadge();
+
+        if (! $badge) {
+            return null;
+        }
+
+        return [
+            'id' => $badge->id,
+            'name' => $badge->name,
+            'tier_level' => (int) $badge->tier_level,
+            'icon_path' => $badge->icon_path,
+            'icon_url' => $badge->icon_path,
+            'color' => $badge->color,
+            'icon_name' => $badge->icon_name,
+            'criteria_label' => $badge->criteria_label,
+        ];
+    }
 }

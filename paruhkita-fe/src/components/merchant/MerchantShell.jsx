@@ -16,6 +16,7 @@ import {
   Headphones,
   ArrowRight,
   LogOut,
+  NotebookPen,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { key: 'Pesan', icon: MessageCircle, to: '/merchant/messages', badgeKey: 'messages' },
   { key: 'Log Aktivitas', icon: History, to: '/merchant/log-aktivitas' },
   { key: 'Pengaturan', icon: Settings, to: '/merchant/settings' },
+  { key: 'Logbook kerja', icon: NotebookPen, to: '/merchant/logbook-kerja' },
   { key: 'Profil', icon: UserRound, to: '/merchant/profile' },
 ];
 
