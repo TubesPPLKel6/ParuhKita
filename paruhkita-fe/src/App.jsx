@@ -48,6 +48,11 @@ import MerchantSettings from './pages/merchant/MerchantSettings';
 import MerchantActivityLog from './pages/merchant/MerchantActivityLog';
 import MerchantLogbooks from './pages/merchant/MerchantLogbooks';
 import MerchantQuickReplyTemplates from './pages/merchant/MerchantQuickReplyTemplates';
+import MerchantTalentSearch from './pages/merchant/MerchantTalentSearch';
+import MerchantTalentDetail from './pages/merchant/MerchantTalentDetail';
+import MerchantShortlists from './pages/merchant/MerchantShortlists';
+import MerchantWorkHistory from './pages/merchant/MerchantWorkHistory';
+import RiwayatKinerja from './pages/student/RiwayatKinerja';
 import AdminMerchantVerifications from './pages/admin/AdminMerchantVerifications';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminVerifications from './pages/admin/AdminVerifications';
@@ -125,6 +130,38 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['merchant']}>
                 <MerchantCandidates />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/talent-search"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantTalentSearch />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/talent-search/:studentId"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantTalentDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/shortlists"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantShortlists />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/work-history"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantWorkHistory />
               </ProtectedRoute>
             }
           />
@@ -481,6 +518,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['mahasiswa']}>
                 <LamaranSaya />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/riwayat-kinerja"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <RiwayatKinerja />
               </ProtectedRoute>
             }
           />

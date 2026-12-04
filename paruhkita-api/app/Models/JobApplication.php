@@ -10,9 +10,17 @@ class JobApplication extends Model
         'job_post_id',
         'user_id',
         'status',
+        'completed_at',
         'merchant_note',
         'motivation',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'completed_at' => 'datetime',
+        ];
+    }
 
     public function jobPost()
     {
@@ -57,5 +65,10 @@ class JobApplication extends Model
     public function workLogbooks()
     {
         return $this->hasMany(WorkLogbook::class);
+    }
+
+    public function performanceEvaluation()
+    {
+        return $this->hasOne(PerformanceEvaluation::class);
     }
 }

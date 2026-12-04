@@ -35,6 +35,12 @@ function nextDateForDay(dayName) {
   return toISO(addDays(today, diff));
 }
 
+function matchesDay(isoDate, dayName) {
+  const target = DAY_INDEX[dayName];
+  if (target === undefined || !isoDate) return false;
+  return new Date(`${isoDate}T00:00:00`).getDay() === target;
+}
+
 const EMPTY_FORM = {
   application_id: '',
   availability_id: '',
@@ -96,6 +102,8 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
     return options;
   }, [selectedCandidate, form.availability_id]);
 
+  const selectedAvailability = availabilityOptions.find((item) => item.label === form.availability_id);
+
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
@@ -120,7 +128,9 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
       return {
         ...current,
         availability_id: value,
-        scheduled_date: current.scheduled_date || nextDateForDay(availability.day_of_week),
+        scheduled_date: matchesDay(current.scheduled_date, availability.day_of_week)
+          ? current.scheduled_date
+          : nextDateForDay(availability.day_of_week),
         start_time: availability.start_time,
         end_time: addMinutes(availability.start_time, 30),
       };
@@ -133,6 +143,14 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
     if (!form.application_id) nextErrors.application_id = 'Nama kandidat wajib dipilih.';
     if (!form.availability_id) nextErrors.availability_id = 'Ketersediaan jadwal wajib dipilih.';
     if (!form.scheduled_date) nextErrors.scheduled_date = 'Tanggal seleksi wajib diisi.';
+    else if (form.scheduled_date < toISO(new Date())) {
+      nextErrors.scheduled_date = 'Tanggal seleksi tidak boleh pada hari yang sudah lewat.';
+    } else if (
+      selectedAvailability?.day_of_week
+      && !matchesDay(form.scheduled_date, selectedAvailability.day_of_week)
+    ) {
+      nextErrors.scheduled_date = `Tanggal seleksi harus jatuh pada hari ${selectedAvailability.day_of_week} sesuai ketersediaan kandidat.`;
+    }
     if (!form.start_time) nextErrors.start_time = 'Waktu seleksi wajib dipilih.';
     if (!form.location.trim()) nextErrors.location = 'Lokasi atau link pertemuan wajib diisi.';
     setErrors(nextErrors);
@@ -155,6 +173,7 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
         end_time: form.end_time || addMinutes(form.start_time, 30),
         location: form.location.trim(),
         interview_type: isOnline ? 'online' : 'tatap_muka',
+        client_today: toISO(new Date()),
       });
     } catch (error) {
       const response = error?.response;
@@ -284,6 +303,7 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
                   <input
                     id="tanggal"
                     type="date"
+                    min={toISO(new Date())}
                     value={form.scheduled_date}
                     onChange={(event) => update('scheduled_date', event.target.value)}
                     className={`h-[52px] w-full rounded-lg border bg-white px-4 text-[13px] text-[#102C4D] outline-none transition focus:border-pk-cyan focus:ring-2 focus:ring-pk-cyan/30 ${
@@ -291,7 +311,13 @@ export default function JadwalModal({ open, mode = 'create', schedule, defaultDa
                     }`}
                   />
                 </div>
-                {errors.scheduled_date && <p className="mt-1.5 text-[11px] text-rose-600">{errors.scheduled_date}</p>}
+                {errors.scheduled_date ? (
+                  <p className="mt-1.5 text-[11px] text-rose-600">{errors.scheduled_date}</p>
+                ) : selectedAvailability?.day_of_week ? (
+                  <p className="mt-1.5 text-[11px] text-pk-hint">
+                    Kandidat tersedia pada hari <strong>{selectedAvailability.day_of_week}</strong>. Pilih tanggal yang sesuai.
+                  </p>
+                ) : null}
               </div>
 
               <div>
