@@ -27,6 +27,9 @@ use App\Http\Controllers\Api\CommunityPostController;
 use App\Http\Controllers\Api\BadgeController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\WorkLogbookController;
+use App\Http\Controllers\Api\TalentSearchController;
+use App\Http\Controllers\Api\CandidateShortlistController;
+use App\Http\Controllers\Api\WorkPerformanceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -77,6 +80,26 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::post('/merchant/quick-reply-templates', [QuickReplyTemplateController::class, 'store']);
     Route::put('/merchant/quick-reply-templates/{quickReplyTemplate}', [QuickReplyTemplateController::class, 'update']);
     Route::delete('/merchant/quick-reply-templates/{quickReplyTemplate}', [QuickReplyTemplateController::class, 'destroy']);
+
+    // --- PENCARIAN KANDIDAT & DAFTAR SHORTLIST (TUB-175) ---
+    Route::get('/merchant/talent-search', [TalentSearchController::class, 'index']);
+    Route::get('/merchant/talent-search/{student}', [TalentSearchController::class, 'show']);
+    Route::get('/merchant/shortlists', [CandidateShortlistController::class, 'index']);
+    Route::post('/merchant/shortlists', [CandidateShortlistController::class, 'store']);
+    Route::get('/merchant/shortlists/{shortlist}', [CandidateShortlistController::class, 'show']);
+    Route::put('/merchant/shortlists/{shortlist}', [CandidateShortlistController::class, 'update']);
+    Route::delete('/merchant/shortlists/{shortlist}', [CandidateShortlistController::class, 'destroy']);
+    Route::post('/merchant/shortlists/{shortlist}/items', [CandidateShortlistController::class, 'storeItem']);
+    Route::put('/merchant/shortlists/{shortlist}/items/{item}', [CandidateShortlistController::class, 'updateItem']);
+    Route::delete('/merchant/shortlists/{shortlist}/items/{item}', [CandidateShortlistController::class, 'destroyItem']);
+
+    // --- RATING & CATATAN KINERJA MAHASISWA (TUB-176) ---
+    Route::get('/merchant/work-history', [WorkPerformanceController::class, 'index']);
+    Route::post('/merchant/work-history/{jobApplication}/complete', [WorkPerformanceController::class, 'complete']);
+    Route::post('/merchant/work-history/{jobApplication}/evaluation', [WorkPerformanceController::class, 'storeEvaluation']);
+    Route::put('/merchant/performance-evaluations/{performanceEvaluation}', [WorkPerformanceController::class, 'updateEvaluation']);
+    Route::delete('/merchant/performance-evaluations/{performanceEvaluation}', [WorkPerformanceController::class, 'destroyEvaluation']);
+    Route::get('/student/performance-history', [WorkPerformanceController::class, 'studentHistory']);
 
     Route::get('/reference/job-categories', [ReferenceDataController::class, 'jobCategories']);
     Route::get('/admin/users', [AdminUserController::class, 'index']);

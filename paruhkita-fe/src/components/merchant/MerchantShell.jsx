@@ -17,6 +17,8 @@ import {
   ArrowRight,
   LogOut,
   NotebookPen,
+  Search,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
@@ -25,6 +27,8 @@ const NAV_ITEMS = [
   { key: 'Ringkasan', icon: LayoutGrid, to: '/merchant/dashboard' },
   { key: 'Lowongan', icon: Briefcase, to: '/merchant/jobs', badgeKey: 'jobs' },
   { key: 'Kandidat', icon: Users, to: '/merchant/candidates', badgeKey: 'candidates' },
+  { key: 'Cari Talenta', icon: Search, to: '/merchant/talent-search' },
+  { key: 'Riwayat Pekerja', icon: Star, to: '/merchant/work-history' },
   { key: 'Survei Kelayakan', icon: ClipboardList, to: '/merchant/surveys' },
   { key: 'Jadwal', icon: CalendarDays, to: '/merchant/jadwal' },
   { key: 'Pesan', icon: MessageCircle, to: '/merchant/messages', badgeKey: 'messages' },
@@ -68,6 +72,7 @@ export default function MerchantShell({
     Ringkasan: 'Dashboard',
     Lowongan: 'Lowongan',
     Kandidat: 'Kandidat',
+    'Cari Talenta': 'Talenta',
     'Survei Kelayakan': 'Ulasan',
     Pesan: 'Pesan',
   }[active] || '');
@@ -110,6 +115,13 @@ export default function MerchantShell({
             className={`transition ${selectedTopNav === 'Kandidat' ? 'text-pk-pastel' : 'text-white/80 hover:text-white'}`}
           >
             Kandidat
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/merchant/talent-search')}
+            className={`transition ${selectedTopNav === 'Talenta' ? 'text-pk-pastel' : 'text-white/80 hover:text-white'}`}
+          >
+            Talenta
           </button>
           <button
             type="button"
