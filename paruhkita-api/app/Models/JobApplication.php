@@ -53,4 +53,9 @@ class JobApplication extends Model
     {
         return $this->hasOne(ApplicationFeedbackReport::class);
     }
+
+    public function workLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class);
+    }
 }

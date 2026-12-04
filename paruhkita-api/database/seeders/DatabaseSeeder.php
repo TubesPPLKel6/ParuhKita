@@ -217,6 +217,14 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // Logbook kerja mahasiswa & merchant demo (TUB-181)
+        // Dijalankan lebih dulu agar data pekerjaan selesai tersedia saat
+        // BadgeSeeder mengevaluasi rank mahasiswa (TUB-180).
+        $this->call(WorkLogbookSeeder::class);
+
+        // Master badge/rank & contoh pencapaian mahasiswa (TUB-180)
+        $this->call(BadgeSeeder::class);
+
         if ($this->command && app()->environment('local')) {
             $this->call(VerificationDemoSeeder::class);
         }

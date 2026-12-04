@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, ShieldAlert, Search, Users, X } from 'lucide-react';
+import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
+import RankPill from './RankPill';
 import api from '../../api/axios';
 
 const NAV_ITEMS = [
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
   { key: 'Komunitas', icon: Users, to: '/komunitas' },
   { key: 'Log Aktivitas', icon: History, to: '/log-aktivitas' },
   { key: 'Lapor masalah', icon: ShieldAlert, to: '/lapor-masalah' },
+  { key: 'Logbook kerja', icon: NotebookPen, to: '/logbook-kerja' },
 ];
 
 function initialsOf(name) {
@@ -130,16 +132,26 @@ export default function StudentShell({ active, children, searchValue = '', onSea
         savedIds = [];
       }
 
-      api.get('/v1/student/notifications', { params: { bookmark_ids: savedIds } })
-        .then(({ data }) => {
+      Promise.all([
+        api.get('/v1/student/notifications', { params: { bookmark_ids: savedIds } }),
+        api.get('/v1/student/notifications/inbox'),
+      ])
+        .then(([{ data }, inboxResponse]) => {
           const notifications = (data.data || []).map((job) => {
             const stage = deadlineStage(job);
             return stage ? { id: `${job.id}-${stage.key}`, job, stage, isApplied: job.is_applied } : null;
           }).filter(Boolean);
           const dismissed = JSON.parse(sessionStorage.getItem('pk_dismissed_notifications') || '[]');
           const activeNotifications = notifications.filter((notification) => !dismissed.includes(notification.id));
-          setNotificationCount(activeNotifications.length);
-          if (activeNotifications.length > 0) setPopupNotification(activeNotifications[0]);
+          const unreadInbox = (inboxResponse.data.data || []).filter((notification) => !notification.is_read);
+          setNotificationCount(activeNotifications.length + unreadInbox.length);
+          if (unreadInbox.length > 0) {
+            setPopupNotification({ type: 'inbox', notification: unreadInbox[0] });
+          } else if (activeNotifications.length > 0) {
+            setPopupNotification({ type: 'deadline', ...activeNotifications[0] });
+          } else {
+            setPopupNotification(null);
+          }
         })
         .catch(() => setNotificationCount(0));
     };
@@ -147,25 +159,29 @@ export default function StudentShell({ active, children, searchValue = '', onSea
     loadNotifications();
     window.addEventListener('pk-bookmarks-changed', updateSavedCount);
     window.addEventListener('pk-bookmarks-changed', loadNotifications);
+    window.addEventListener('pk-notifications-changed', loadNotifications);
     return () => {
       window.removeEventListener('pk-bookmarks-changed', updateSavedCount);
       window.removeEventListener('pk-bookmarks-changed', loadNotifications);
+      window.removeEventListener('pk-notifications-changed', loadNotifications);
     };
   }, []);
 
   const dismissPopupNotification = () => {
     if (!popupNotification) return;
-    const dismissed = JSON.parse(sessionStorage.getItem('pk_dismissed_notifications') || '[]');
-    const nextDismissed = [...new Set([...dismissed, popupNotification.id])];
-    sessionStorage.setItem('pk_dismissed_notifications', JSON.stringify(nextDismissed));
+    if (popupNotification.type === 'deadline') {
+      const dismissed = JSON.parse(sessionStorage.getItem('pk_dismissed_notifications') || '[]');
+      const nextDismissed = [...new Set([...dismissed, popupNotification.id])];
+      sessionStorage.setItem('pk_dismissed_notifications', JSON.stringify(nextDismissed));
+      setNotificationCount((count) => Math.max(0, count - 1));
+    }
     setPopupNotification(null);
-    setNotificationCount((count) => Math.max(0, count - 1));
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-pk-canvas print:min-h-0 print:bg-white">
       <header className="sticky top-0 z-40 h-16 shrink-0 bg-pk-navy text-white shadow-sm print:hidden">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center px-6 lg:px-10">
+        <div className="flex h-full w-full items-center justify-start px-6">
           <Link to="/lowongan" className="flex shrink-0 items-center gap-2.5">
             <BrandMark />
             <span className="text-[19px] font-extrabold tracking-tight">ParuhKita</span>
@@ -232,15 +248,27 @@ export default function StudentShell({ active, children, searchValue = '', onSea
                     <span className="rounded-xl bg-pk-soft p-2 text-pk-primary"><Bell className="h-4 w-4" /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-pk-primary">Pemberitahuan baru</p>
-                      <p className="mt-1 text-sm font-bold">{popupNotification.job.title}</p>
-                      <p className="mt-1 text-xs leading-relaxed text-pk-muted">
-                        {popupNotification.isApplied
-                          ? `Lamaranmu ${popupNotification.stage.label}.`
-                          : `Lowongan tersimpan ini ${popupNotification.stage.label}. Silakan apply sekarang.`}
-                      </p>
-                      <button type="button" onClick={() => { dismissPopupNotification(); navigate(`/lowongan/${popupNotification.job.id}${popupNotification.isApplied ? '' : '/lamar'}`); }} className="mt-3 text-[11px] font-bold text-pk-primary hover:underline">
-                        {popupNotification.isApplied ? 'Lihat lowongan' : 'Apply sekarang'}
-                      </button>
+                      {popupNotification.type === 'inbox' ? (
+                        <>
+                          <p className="mt-1 text-sm font-bold">{popupNotification.notification.title}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-pk-muted">{popupNotification.notification.message}</p>
+                          <button type="button" onClick={() => { setPopupNotification(null); navigate('/notifikasi'); }} className="mt-3 text-[11px] font-bold text-pk-primary hover:underline">
+                            Lihat notifikasi
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-1 text-sm font-bold">{popupNotification.job.title}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-pk-muted">
+                            {popupNotification.isApplied
+                              ? `Lamaranmu ${popupNotification.stage.label}.`
+                              : `Lowongan tersimpan ini ${popupNotification.stage.label}. Silakan apply sekarang.`}
+                          </p>
+                          <button type="button" onClick={() => { dismissPopupNotification(); navigate(`/lowongan/${popupNotification.job.id}${popupNotification.isApplied ? '' : '/lamar'}`); }} className="mt-3 text-[11px] font-bold text-pk-primary hover:underline">
+                            {popupNotification.isApplied ? 'Lihat lowongan' : 'Apply sekarang'}
+                          </button>
+                        </>
+                      )}
                     </div>
                     <button type="button" onClick={dismissPopupNotification} aria-label="Tutup notifikasi" className="rounded-lg p-1 text-pk-muted hover:bg-pk-soft hover:text-pk-navy"><X className="h-4 w-4" /></button>
                   </div>
@@ -252,7 +280,10 @@ export default function StudentShell({ active, children, searchValue = '', onSea
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#023E8A] text-[11px] font-bold text-white ring-1 ring-white/25">
                 {initialsOf(user?.name)}
               </span>
-              <span className="hidden text-[12.5px] font-semibold text-white sm:block">{firstName}</span>
+              <span className="hidden items-center gap-2 sm:flex">
+                <span className="text-[12.5px] font-semibold leading-tight text-white">{firstName}</span>
+                <RankPill rank={user?.current_rank} size="xs" showName={false} solid />
+              </span>
             </Link>
 
             <button
@@ -287,7 +318,8 @@ export default function StudentShell({ active, children, searchValue = '', onSea
             <div className="border-b border-pk-border px-5 py-5">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-pk-muted">Ruang Mahasiswa</p>
               <h2 className="mt-1 text-base font-bold leading-tight text-pk-navy">{firstName}</h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-pk-muted">Jelajahi peluang dan persiapkan kariermu.</p>
+              <RankPill rank={user?.current_rank} size="xs" showName={false} solid className="mt-2" />
+              <p className="mt-2 text-[11px] leading-relaxed text-pk-muted">Jelajahi peluang dan persiapkan kariermu.</p>
             </div>
           )}
 
