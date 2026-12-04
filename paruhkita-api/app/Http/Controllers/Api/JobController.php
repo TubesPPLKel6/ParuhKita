@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Events\MessageSent;
 use App\Services\ActivityLogService;
+use App\Services\BadgeAwardService;
 use App\Models\Conversation;
 use App\Models\ConversationUserState;
 use App\Models\JobApplication;
@@ -235,6 +236,8 @@ class JobController extends Controller
             $application->id
         );
 
+        app(BadgeAwardService::class)->evaluateForStudent($application->user_id);
+
         return response()->json([
             'status' => true,
             'message' => 'Lamaran berhasil dikirim.',
@@ -327,6 +330,8 @@ class JobController extends Controller
                 'JobApplication',
                 $jobApplication->id
             );
+
+            app(BadgeAwardService::class)->evaluateForStudent($jobApplication->user_id);
         }
 
         return response()->json([

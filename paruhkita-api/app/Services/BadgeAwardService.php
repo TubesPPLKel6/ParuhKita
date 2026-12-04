@@ -3,26 +3,30 @@
 namespace App\Services;
 
 use App\Models\Badge;
+use App\Models\Notification;
+use App\Models\User;
 use App\Models\UserBadge;
-use App\Models\WorkLogbook;
 
 class BadgeAwardService
 {
     /**
-     * Evaluasi dan berikan badge yang memenuhi kriteria berdasarkan logbook terverifikasi.
+     * Evaluasi dan berikan badge/rank yang memenuhi kriteria mahasiswa.
+     *
+     * Mendukung kriteria rank baru (completed_part_times, total_applications)
+     * sekaligus kriteria legacy (verified_shifts, verified_hours) agar data
+     * TUB-181 tetap kompatibel.
      *
      * @return array<int, array<string, mixed>>
      */
     public function evaluateForStudent(int $userId): array
     {
-        $verifiedQuery = WorkLogbook::query()
-            ->where('user_id', $userId)
-            ->where('status', 'verified');
+        $user = User::find($userId);
 
-        $metrics = [
-            'verified_shifts' => (clone $verifiedQuery)->count(),
-            'verified_hours' => (float) (clone $verifiedQuery)->sum('duration_hours'),
-        ];
+        if (! $user) {
+            return [];
+        }
+
+        $metrics = $user->badgeMetrics();
 
         $ownedBadgeIds = UserBadge::query()
             ->where('user_id', $userId)
@@ -32,6 +36,7 @@ class BadgeAwardService
         $badges = Badge::query()
             ->whereNotIn('id', $ownedBadgeIds)
             ->whereIn('criteria_type', array_keys($metrics))
+            ->orderBy('tier_level')
             ->orderBy('criteria_target')
             ->get();
 
@@ -53,10 +58,21 @@ class BadgeAwardService
             );
 
             if ($record->wasRecentlyCreated) {
+                Notification::create([
+                    'user_id' => $userId,
+                    'type' => 'badge_awarded',
+                    'title' => 'Selamat! Badge Baru Diperoleh',
+                    'message' => "Kamu berhasil mencapai tingkat badge \"{$badge->name}\" (Level {$badge->tier_level}).",
+                ]);
+
                 $awarded[] = [
                     'id' => $badge->id,
                     'name' => $badge->name,
                     'description' => $badge->description,
+                    'icon_path' => $badge->icon_path,
+                    'color' => $badge->color,
+                    'icon_name' => $badge->icon_name,
+                    'tier_level' => (int) $badge->tier_level,
                     'criteria_label' => $badge->criteria_label,
                     'awarded_at' => $record->awarded_at?->toISOString(),
                 ];

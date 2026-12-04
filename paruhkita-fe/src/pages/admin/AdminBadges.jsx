@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Award, ChevronLeft, ChevronRight, CircleCheck, Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleCheck, Info, Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../../api/axios';
-import { resolveStorageUrl } from '../../utils/assetUrl';
 import BadgeFormModal from '../../components/admin/badges/BadgeFormModal';
+import CancelAchievementModal from '../../components/admin/badges/CancelAchievementModal';
 import ConfirmDeleteModal from '../../components/admin/badges/ConfirmDeleteModal';
+import BadgeVisual from '../../components/badges/BadgeVisual';
 
 const TABS = [
   { id: 'master', label: 'Master Jenis Badge' },
@@ -16,15 +17,6 @@ function errorText(error) {
   return (validationErrors && Object.values(validationErrors)[0]?.[0])
     || error.response?.data?.message
     || (error.request ? 'Tidak dapat terhubung ke server.' : error.message);
-}
-
-function BadgeIcon({ path, muted = false, size = 22 }) {
-  const src = resolveStorageUrl(path);
-  return (
-    <span className={`admin-badge-icon ${muted ? 'is-muted' : ''}`}>
-      {src ? <img src={src} alt="" /> : <Award size={size} />}
-    </span>
-  );
 }
 
 function Pagination({ page, lastPage, onChange }) {
@@ -129,11 +121,11 @@ export default function AdminBadges() {
     }
   };
 
-  const confirmCancelAchievement = async () => {
+  const confirmCancelAchievement = async (reason) => {
     setBusy(true);
     setModalError('');
     try {
-      const { data } = await api.delete(`/v1/admin/user-badges/${modal.record.id}`);
+      const { data } = await api.post(`/v1/admin/badges/achievements/${modal.record.id}/revoke`, { reason });
       setModal(null);
       setNotice(data.message || 'Pencapaian mahasiswa berhasil dibatalkan.');
       await loadData();
@@ -169,25 +161,26 @@ export default function AdminBadges() {
           <div className="admin-badge-card">
             <div className="admin-badge-card-head">
               <div>
-                <h2>Master jenis badge</h2>
-                <p>Daftar jenis badge yang tersedia untuk pencapaian mahasiswa.</p>
+                <h2>Master jenis badge &amp; tingkatan</h2>
+                <p>Daftar rank/tingkatan badge yang tersedia untuk pencapaian mahasiswa.</p>
               </div>
               <button type="button" className="admin-button admin-button-primary" onClick={openCreate}><Plus size={16} /> Buat Jenis Badge</button>
             </div>
             <div className="admin-table-scroll">
               <table className="admin-table admin-badge-table">
                 <thead>
-                  <tr><th>Ikon</th><th>Nama Badge</th><th>Deskripsi</th><th>Kriteria Otomatis</th><th>Aksi</th></tr>
+                  <tr><th>Ikon</th><th>Nama Badge</th><th>Tingkatan</th><th>Deskripsi</th><th>Kriteria Otomatis</th><th>Aksi</th></tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan="5" className="admin-table-message">Memuat jenis badge...</td></tr>
+                    <tr><td colSpan="6" className="admin-table-message">Memuat jenis badge...</td></tr>
                   ) : visibleBadges.length === 0 ? (
-                    <tr><td colSpan="5" className="admin-table-message">Belum ada jenis badge. Buat jenis badge pertama.</td></tr>
+                    <tr><td colSpan="6" className="admin-table-message">Belum ada jenis badge. Buat jenis badge pertama.</td></tr>
                   ) : visibleBadges.map((badge) => (
                     <tr key={badge.id}>
-                      <td><BadgeIcon path={badge.icon_path} /></td>
+                      <td><BadgeVisual color={badge.color} iconName={badge.icon_name} iconPath={badge.icon_path} size="md" /></td>
                       <td><strong>{badge.name}</strong></td>
+                      <td><span className="admin-badge-tier-pill">Level {badge.tier_level || 1}</span></td>
                       <td>{badge.description}</td>
                       <td><span className="admin-badge-criteria-pill">{badge.criteria_label}</span></td>
                       <td>
@@ -206,8 +199,8 @@ export default function AdminBadges() {
               <Pagination page={masterPage} lastPage={masterLastPage} onChange={setMasterPage} />
             </div>
           </div>
-          <InfoBanner title="Pencapaian diberikan berdasarkan kriteria otomatis">
-            Pastikan nama, deskripsi, dan kriteria badge mudah dipahami. Pencapaian yang tercatat keliru dapat dibatalkan melalui tab Pencapaian Mahasiswa.
+          <InfoBanner title="Tingkatan badge menjadi rank akun mahasiswa">
+            Setiap badge dengan level lebih tinggi akan menggantikan tampilan rank sebelumnya. Kriteria dihitung otomatis dari pekerjaan part-time selesai dan jumlah lamaran mahasiswa.
           </InfoBanner>
         </>
       ) : (
@@ -238,7 +231,7 @@ export default function AdminBadges() {
                       </td>
                       <td>
                         <div className="admin-badge-earned-cell">
-                          <BadgeIcon path={record.badge?.icon_path} size={18} />
+                          <BadgeVisual color={record.badge?.color} iconName={record.badge?.icon_name} iconPath={record.badge?.icon_path} size="sm" />
                           <span>{record.badge?.name || '-'}</span>
                         </div>
                       </td>
@@ -281,10 +274,8 @@ export default function AdminBadges() {
       )}
 
       {modal?.type === 'cancelAchievement' && (
-        <ConfirmDeleteModal
-          title="Batalkan Pencapaian?"
-          message={`Pencapaian “${modal.record.badge?.name || '-'}” milik ${modal.record.user?.name || '-'}, diperoleh pada ${modal.record.awarded_at_label || '-'}, akan dihapus dari catatan pencapaian mahasiswa.`}
-          note="Pastikan mahasiswa dan pencapaian yang dipilih sudah benar."
+        <CancelAchievementModal
+          record={modal.record}
           busy={busy}
           errorMessage={modalError}
           onClose={() => setModal(null)}
