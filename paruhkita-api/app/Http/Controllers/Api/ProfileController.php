@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\StudentProfile;
+use App\Services\ActivityLogService;
+use App\Services\BadgeAwardService;
 use App\Models\StudentSkill;
 use App\Models\StudentAvailability;
 use Illuminate\Http\Request;
@@ -28,6 +30,8 @@ class ProfileController extends Controller
             'studentAvailabilities',
         ]);
 
+        app(BadgeAwardService::class)->evaluateForStudent($user->id);
+
         return response()->json([
             'status' => true,
             'data'   => $this->formatProfile($user),
@@ -46,6 +50,8 @@ class ProfileController extends Controller
             'studentAvailabilities',
         ])->findOrFail($userId);
 
+        app(BadgeAwardService::class)->evaluateForStudent($user->id);
+
         return response()->json([
             'status' => true,
             'data'   => $this->formatProfile($user),
@@ -59,22 +65,32 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $validated = $request->validate([
-            'name'            => 'sometimes|string|max:255',
-            'phone'           => 'sometimes|nullable|string|max:20',
-            'bio'             => 'sometimes|nullable|string|max:1000',
-            'university'      => 'sometimes|nullable|string|max:255',
-            'faculty'         => 'sometimes|nullable|string|max:255',
-            'major'           => 'sometimes|nullable|string|max:255',
-            'degree_level'    => 'sometimes|nullable|string|max:50',
-            'entry_year'      => 'sometimes|nullable|integer|min:1990|max:2099',
-            'graduation_year' => 'sometimes|nullable|integer|min:1990|max:2099',
+            'name'                  => 'required|string|max:255',
+            'phone'                 => 'sometimes|nullable|string|max:20',
+            'bio'                   => 'sometimes|nullable|string|max:1000',
+            'university'            => 'required|string|max:255',
+            'faculty'               => 'required|string|max:255',
+            'major'                 => 'required|string|max:255',
+            'degree_level'          => 'sometimes|nullable|string|max:50',
+            'entry_year'            => 'required|integer|min:1990|max:2099',
             'is_currently_studying' => 'sometimes|boolean',
-            'gpa'             => 'sometimes|nullable|numeric|min:0|max:4',
-            'linkedin_url'    => 'sometimes|nullable|url|max:500',
-            'github_url'      => 'sometimes|nullable|url|max:500',
-            'instagram_url'   => 'sometimes|nullable|url|max:500',
-            'experiences'     => 'sometimes|nullable|array',
-            'portfolio_projects' => 'sometimes|nullable|array',
+            'graduation_year'       => 'required_if:is_currently_studying,false|nullable|integer|min:1990|max:2099',
+            'gpa'                   => 'required|numeric|min:0|max:4',
+            'linkedin_url'          => 'sometimes|nullable|url|max:500',
+            'github_url'            => 'sometimes|nullable|url|max:500',
+            'instagram_url'         => 'sometimes|nullable|url|max:500',
+            'experiences'           => 'sometimes|nullable|array',
+            'portfolio_projects'    => 'sometimes|nullable|array',
+        ], [
+            'name.required'               => 'Nama lengkap wajib diisi.',
+            'university.required'         => 'Universitas / Institut wajib diisi.',
+            'faculty.required'            => 'Fakultas wajib diisi.',
+            'major.required'              => 'Program Studi / Jurusan wajib diisi.',
+            'entry_year.required'         => 'Tahun masuk wajib diisi.',
+            'graduation_year.required_if' => 'Tahun lulus wajib diisi jika status sudah lulus.',
+            'gpa.required'                => 'IPK terakhir wajib diisi.',
+            'gpa.min'                     => 'IPK minimal 0.00.',
+            'gpa.max'                     => 'IPK maksimal 4.00.',
         ]);
 
         $user = $request->user();
@@ -90,6 +106,8 @@ class ProfileController extends Controller
             ['user_id' => $user->id],
             $profileData
         );
+
+        ActivityLogService::logAuth('update', 'Memperbarui profil dan informasi pendidikan', 'StudentProfile', $user->id);
 
         return response()->json([
             'status'  => true,
@@ -227,6 +245,8 @@ class ProfileController extends Controller
             ]);
         }
 
+        ActivityLogService::logAuth('update', 'Memperbarui jadwal ketersediaan waktu', 'StudentAvailability', $user->id);
+
         return response()->json([
             'status'  => true,
             'message' => 'Ketersediaan waktu berhasil diperbarui',
@@ -256,6 +276,8 @@ class ProfileController extends Controller
             'name'  => $user->name,
             'email' => $user->email,
             'role'  => $user->role,
+            'current_rank' => $user->rankPayload(),
+            'badge_stats' => $user->badgeStats(),
             'profile' => $profile ? [
                 'photo_url'       => $profile->photo_url,
                 'photo_base64'    => $photoBase64,

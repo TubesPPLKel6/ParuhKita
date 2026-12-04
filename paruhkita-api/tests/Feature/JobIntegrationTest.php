@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\JobCategory;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -28,6 +31,11 @@ class JobIntegrationTest extends TestCase
             'verification_status' => 'approved',
         ]);
         $student = $this->createUser('mahasiswa', 'student-jobs@test.local');
+        StudentProfile::create([
+            'user_id' => $student->id,
+            'is_verified' => true,
+            'verification_status' => 'approved',
+        ]);
         JobCategory::create([
             'name' => 'Food & Beverage',
             'description' => 'Pekerjaan kuliner.',
@@ -40,8 +48,9 @@ class JobIntegrationTest extends TestCase
                 'category' => 'Food & Beverage',
                 'subcategory' => null,
                 'schedule' => 'Senin-Jumat sore',
+                'location' => 'Yogyakarta',
                 'wage' => 'Rp25.000/jam',
-                'quota' => '2 orang',
+                'quota' => 2,
                 'description' => 'Melayani pelanggan.',
             ])
             ->assertCreated()
@@ -53,8 +62,9 @@ class JobIntegrationTest extends TestCase
             'category' => 'Food & Beverage',
             'subcategory' => null,
             'schedule' => 'Senin-Jumat sore',
+            'location' => 'Yogyakarta',
             'wage' => 'Rp26.000/jam',
-            'quota' => '2 orang',
+            'quota' => 2,
             'description' => 'Melayani pelanggan.',
         ])->assertOk()
             ->assertJsonPath('data.title', 'Barista Sore');
@@ -66,14 +76,25 @@ class JobIntegrationTest extends TestCase
             ->assertJsonPath('data.0.merchant_profile.merchant_name', 'Kedai Contoh')
             ->assertJsonPath('data.0.is_applied', false);
 
-        $this->actingAs($student, 'sanctum')
-            ->postJson("/api/v1/jobs/{$job['id']}/applications", ['motivation' => 'Saya tertarik dengan pekerjaan ini.'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['cv', 'student_id']);
-
-        $this->post("/api/v1/jobs/{$job['id']}/applications", $this->validApplicationData())
+        $applicationId = $this->post("/api/v1/jobs/{$job['id']}/applications", $this->validApplicationData())
             ->assertCreated()
-            ->assertJsonPath('data.status', 'pending');
+            ->assertJsonPath('data.status', 'pending')
+            ->json('data.id');
+        $conversation = Conversation::where('job_application_id', $applicationId)->firstOrFail();
+        $this->assertDatabaseHas('conversation_user_states', [
+            'conversation_id' => $conversation->id,
+            'user_id' => $student->id,
+        ]);
+        $this->assertDatabaseHas('conversation_user_states', [
+            'conversation_id' => $conversation->id,
+            'user_id' => $merchant->id,
+        ]);
+        $this->assertDatabaseHas('messages', [
+            'conversation_id' => $conversation->id,
+            'sender_id' => $student->id,
+            'body' => 'Hai, aku ' . $student->name . '! Aku baru saja melamar posisi Barista Sore di Kedai Contoh. Aku tertarik dengan kesempatan ini dan berharap bisa berdiskusi lebih lanjut. Terima kasih!',
+        ]);
+        $this->assertDatabaseCount('jobs', 1);
 
         $this->getJson('/api/v1/student/applications')
             ->assertOk()
@@ -102,7 +123,8 @@ class JobIntegrationTest extends TestCase
             ->assertOk();
         $this->actingAs($student, 'sanctum')
             ->getJson('/api/v1/student/applications')
-            ->assertJsonCount(0, 'data');
+            ->assertJsonCount(1, 'data');
+        $this->assertDatabaseHas('job_posts', ['id' => $job['id'], 'status' => 'archived']);
     }
 
     public function test_students_cannot_apply_twice_and_unverified_merchants_cannot_publish(): void
@@ -120,8 +142,9 @@ class JobIntegrationTest extends TestCase
                 'title' => 'Kasir',
                 'category' => 'Retail',
                 'schedule' => 'Sore',
+                'location' => 'Yogyakarta',
                 'wage' => 'Rp20.000/jam',
-                'quota' => '1 orang',
+                'quota' => 1,
             ])
             ->assertForbidden();
 
@@ -142,16 +165,124 @@ class JobIntegrationTest extends TestCase
             'category' => $category->name,
             'schedule' => 'Sore',
             'wage' => 'Rp20.000/jam',
-            'quota' => '1 orang',
+            'location' => 'Yogyakarta',
+            'quota' => 1,
         ]);
 
         $student = $this->createUser('mahasiswa', 'applicant@test.local');
+        StudentProfile::create([
+            'user_id' => $student->id,
+            'is_verified' => true,
+            'verification_status' => 'approved',
+        ]);
         $this->actingAs($student, 'sanctum')
             ->post("/api/v1/jobs/{$job->id}/applications", $this->validApplicationData())
             ->assertCreated();
         $this->postJson("/api/v1/jobs/{$job->id}/applications", ['motivation' => 'Saya tertarik dengan pekerjaan ini dan siap berkontribusi.'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('job');
+    }
+
+    public function test_student_without_approved_ktm_cannot_apply(): void
+    {
+        $merchant = $this->createUser('merchant', 'ktm-gate-merchant@test.local');
+        $profile = $merchant->merchantProfile()->create([
+            'merchant_name' => 'Terverifikasi',
+            'is_verified' => true,
+            'verification_status' => 'approved',
+        ]);
+        $job = $profile->jobPosts()->create([
+            'title' => 'Kasir',
+            'category' => 'Retail',
+            'schedule' => 'Sore',
+            'wage' => 'Rp20.000/jam',
+            'location' => 'Yogyakarta',
+            'quota' => 1,
+        ]);
+        $student = $this->createUser('mahasiswa', 'ktm-pending@test.local');
+        StudentProfile::create([
+            'user_id' => $student->id,
+            'is_verified' => false,
+            'verification_status' => 'pending',
+        ]);
+
+        $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/jobs/{$job->id}/applications", $this->validApplicationData())
+            ->assertForbidden()
+            ->assertJsonPath('message', 'KTM harus terverifikasi admin sebelum mengajukan lamaran.');
+    }
+
+    public function test_merchant_job_requires_positive_quota_and_valid_deadline(): void
+    {
+        $merchant = $this->createUser('merchant', 'validation@test.local');
+        $merchant->merchantProfile()->create([
+            'merchant_name' => 'Merchant Validasi',
+            'is_verified' => true,
+            'verification_status' => 'approved',
+        ]);
+        JobCategory::create([
+            'name' => 'Retail',
+            'description' => 'Pekerjaan retail.',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($merchant, 'sanctum')
+            ->postJson('/api/v1/merchant/jobs', [
+                'title' => 'Kasir',
+                'category' => 'Retail',
+                'schedule' => 'Sore',
+                'location' => 'Yogyakarta',
+                'wage' => 'Rp20.000/jam',
+                'quota' => 0,
+                'application_deadline' => now()->subDay()->toDateString(),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['quota', 'application_deadline']);
+    }
+
+    public function test_student_notifications_only_return_relevant_jobs_with_near_deadlines(): void
+    {
+        $merchant = $this->createUser('merchant', 'notifications-merchant@test.local');
+        $profile = $merchant->merchantProfile()->create([
+            'merchant_name' => 'Merchant Notifikasi',
+            'is_verified' => true,
+            'verification_status' => 'approved',
+        ]);
+        $student = $this->createUser('mahasiswa', 'notifications-student@test.local');
+
+        $createJob = fn (string $title, int $daysUntilDeadline) => $profile->jobPosts()->create([
+            'title' => $title,
+            'category' => 'Retail',
+            'schedule' => 'Sore',
+            'location' => 'Yogyakarta',
+            'wage' => 'Rp20.000/jam',
+            'quota' => 1,
+            'application_deadline' => now()->addDays($daysUntilDeadline)->toDateString(),
+        ]);
+
+        $bookmarkedJob = $createJob('Tersimpan Mendekati Tenggat', 1);
+        $appliedJob = $createJob('Sudah Dilamar', 7);
+        $irrelevantJob = $createJob('Tidak Terkait', 1);
+        $farDeadlineJob = $createJob('Tenggat Masih Lama', 8);
+        $appliedJob->applications()->create(['user_id' => $student->id]);
+
+        $response = $this->actingAs($student, 'sanctum')
+            ->getJson('/api/v1/student/notifications?bookmark_ids[]=' . $bookmarkedJob->id . '&bookmark_ids[]=' . $farDeadlineJob->id)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment([
+                'id' => $bookmarkedJob->id,
+                'title' => 'Tersimpan Mendekati Tenggat',
+                'is_applied' => false,
+            ])
+            ->assertJsonFragment([
+                'id' => $appliedJob->id,
+                'title' => 'Sudah Dilamar',
+                'is_applied' => true,
+            ]);
+
+        $this->assertNotContains($irrelevantJob->id, collect($response->json('data'))->pluck('id'));
+        $this->assertNotContains($farDeadlineJob->id, collect($response->json('data'))->pluck('id'));
     }
 
     private function validApplicationData(): array

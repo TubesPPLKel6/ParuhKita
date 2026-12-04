@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\PortfolioController;
 use App\Http\Controllers\Api\MerchantVerificationController;
 use App\Http\Controllers\Api\MerchantProfileController;
 use App\Http\Controllers\Api\AdminReferenceDataController;
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\ReferenceDataController;
 use App\Http\Controllers\Api\JobController;
 use App\Http\Controllers\Api\MerchantScheduleController;
@@ -16,6 +17,16 @@ use App\Http\Controllers\Api\ApplicationFeedbackController;
 use App\Http\Controllers\Api\WorkplaceSurveyController;
 use App\Http\Controllers\Api\StudentVerificationController;
 use App\Http\Controllers\Api\AdminVerificationController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\QuickReplyTemplateController;
+use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\EducationMaterialController;
+use App\Http\Controllers\Api\CommunityController;
+use App\Http\Controllers\Api\CommunityPostController;
+use App\Http\Controllers\Api\BadgeController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\WorkLogbookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -31,7 +42,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login',    [AuthController::class, 'login']);
     Route::post('/logout',   [AuthController::class, 'logout'])->middleware('auth:sanctum');
-    Route::get('/me',        [AuthController::class, 'me'])->middleware('auth:sanctum');
+    Route::get('/me',        [AuthController::class, 'me'])->middleware(['auth:sanctum', 'account.active']);
 });
 
 // ============================================================
@@ -48,12 +59,35 @@ Route::prefix('v1')->group(function () {
 // ============================================================
 //  ROUTES PRIVATE (harus login dengan Sanctum token)
 // ============================================================
-Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->group(function () {
+
+    Route::get('/messages', [MessageController::class, 'index']);
+    Route::get('/messages/{conversation}', [MessageController::class, 'show']);
+    Route::post('/messages/{conversation}/messages', [MessageController::class, 'send']);
+    Route::patch('/messages/{conversation}/archive', [MessageController::class, 'updateArchive']);
+    Route::patch('/messages/{conversation}/unread', [MessageController::class, 'markUnread']);
+    Route::patch('/messages/{conversation}/read', [MessageController::class, 'markRead']);
+    Route::delete('/messages/{conversation}', [MessageController::class, 'destroy']);
+    Route::get('/messages/{conversation}/attachments/{message}', [MessageController::class, 'downloadAttachment'])
+        ->name('messages.attachment');
+
+    // --- TEMPLAT BALASAN CEPAT MERCHANT ---
+    Route::get('/merchant/quick-reply-templates', [QuickReplyTemplateController::class, 'index']);
+    Route::get('/merchant/quick-reply-templates/active', [QuickReplyTemplateController::class, 'active']);
+    Route::post('/merchant/quick-reply-templates', [QuickReplyTemplateController::class, 'store']);
+    Route::put('/merchant/quick-reply-templates/{quickReplyTemplate}', [QuickReplyTemplateController::class, 'update']);
+    Route::delete('/merchant/quick-reply-templates/{quickReplyTemplate}', [QuickReplyTemplateController::class, 'destroy']);
 
     Route::get('/reference/job-categories', [ReferenceDataController::class, 'jobCategories']);
+    Route::get('/admin/users', [AdminUserController::class, 'index']);
+    Route::get('/admin/users/{user}', [AdminUserController::class, 'show']);
+    Route::patch('/admin/users/{user}', [AdminUserController::class, 'update']);
     Route::get('/student/workplace-surveys/companies', [WorkplaceSurveyController::class, 'companies']);
     Route::get('/student/workplace-survey-reviews', [WorkplaceSurveyController::class, 'studentSummaries']);
     Route::post('/student/workplace-surveys', [WorkplaceSurveyController::class, 'store']);
+    Route::get('/student/notifications', [JobController::class, 'studentNotifications']);
+    Route::get('/student/notifications/inbox', [NotificationController::class, 'index']);
+    Route::patch('/student/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
     Route::get('/job-posts/{jobPost}/merchant-reviews', [WorkplaceSurveyController::class, 'jobReviews']);
     Route::get('/merchants/{merchantProfile}/surveys', [WorkplaceSurveyController::class, 'merchantIndex']);
     Route::get('/jobs', [JobController::class, 'index']);
@@ -77,6 +111,20 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::put('/merchant/applications/{jobApplication}/feedback/categories/{category}', [ApplicationFeedbackController::class, 'updateCategory']);
     Route::delete('/merchant/applications/{jobApplication}/feedback/categories/{category}', [ApplicationFeedbackController::class, 'destroyCategory']);
     Route::get('/merchant/applications/{jobApplication}/documents/{documentId}', [JobController::class, 'merchantDownloadDocument']);
+
+        // --- PELAPORAN MASALAH & PELANGGARAN (TUB-9) ---
+    Route::get('/student/reports/options', [ReportController::class, 'formOptions']);
+    Route::get('/student/reports', [ReportController::class, 'index']);
+    Route::post('/student/reports', [ReportController::class, 'store']);
+    Route::put('/student/reports/{recruitmentReport}', [ReportController::class, 'update']);
+    Route::delete('/student/reports/{recruitmentReport}', [ReportController::class, 'destroy']);
+
+    Route::get('/admin/reports', [ReportController::class, 'adminIndex']);
+    Route::patch('/admin/reports/{recruitmentReport}', [ReportController::class, 'adminFollowUp']);
+
+    Route::get('/merchant/notifications', [ReportController::class, 'merchantNotifications']);
+    Route::patch('/merchant/notifications/{merchantNotification}/read', [ReportController::class, 'markNotificationRead']);
+
 
     // --- JADWAL SELEKSI & PENILAIAN KANDIDAT ---
     Route::get('/merchant/schedules', [MerchantScheduleController::class, 'index']);
@@ -102,6 +150,25 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::put('/job-subcategories/{jobSubcategory}', [AdminReferenceDataController::class, 'updateJobSubcategory']);
         Route::delete('/job-subcategories/{jobSubcategory}', [AdminReferenceDataController::class, 'destroyJobSubcategory']);
     });
+
+    // --- BADGE & PENCAPAIAN MAHASISWA (TUB-180) ---
+    Route::get('/admin/badges', [BadgeController::class, 'adminIndex']);
+    Route::post('/admin/badges', [BadgeController::class, 'store']);
+    Route::match(['put', 'post'], '/admin/badges/{badge}', [BadgeController::class, 'update']);
+    Route::delete('/admin/badges/{badge}', [BadgeController::class, 'destroy']);
+    Route::get('/admin/user-badges', [BadgeController::class, 'userBadgeIndex']);
+    Route::post('/admin/badges/achievements/{userBadge}/revoke', [BadgeController::class, 'revokeUserBadge']);
+    Route::delete('/admin/user-badges/{userBadge}', [BadgeController::class, 'destroyUserBadge']);
+    Route::get('/student/badges', [BadgeController::class, 'studentBadges']);
+
+    // --- LOGBOOK AKTIVITAS KERJA (TUB-181) ---
+    Route::get('/student/logbooks', [WorkLogbookController::class, 'studentIndex']);
+    Route::post('/student/logbooks', [WorkLogbookController::class, 'studentStore']);
+    Route::match(['put', 'post'], '/student/logbooks/{workLogbook}', [WorkLogbookController::class, 'studentUpdate']);
+    Route::delete('/student/logbooks/{workLogbook}', [WorkLogbookController::class, 'studentDestroy']);
+    Route::get('/merchant/logbooks', [WorkLogbookController::class, 'merchantIndex']);
+    Route::post('/merchant/logbooks/{workLogbook}/verify', [WorkLogbookController::class, 'merchantVerify']);
+    Route::post('/merchant/logbooks/{workLogbook}/request-revision', [WorkLogbookController::class, 'merchantRequestRevision']);
 
     Route::get('/merchant/profile', [MerchantProfileController::class, 'show']);
     Route::put('/merchant/profile', [MerchantProfileController::class, 'update']);
@@ -147,10 +214,44 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::patch('/cv/{id}/set-primary', [CvController::class, 'setPrimary']);
     Route::delete('/cv/{id}',           [CvController::class, 'destroy']);
 
+    // --- ACTIVITY LOG (read-only) ---
+    Route::get('/activity-logs', [ActivityLogController::class, 'index']);
+
     // --- PORTFOLIO ---
     Route::get('/portfolio',          [PortfolioController::class, 'index']);
     Route::post('/portfolio',         [PortfolioController::class, 'store']);
     Route::get('/portfolio/{id}',     [PortfolioController::class, 'show']);
     Route::put('/portfolio/{id}',     [PortfolioController::class, 'update']);
     Route::delete('/portfolio/{id}',  [PortfolioController::class, 'destroy']);
+
+    // --- MATERI EDUKASI (TUB-177) ---
+    Route::get('/education-materials', [EducationMaterialController::class, 'index']);
+    Route::post('/education-materials', [EducationMaterialController::class, 'store']);
+    Route::get('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'show']);
+    Route::put('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'update']);
+    Route::delete('/education-materials/{educationMaterial}', [EducationMaterialController::class, 'destroy']);
+    Route::patch('/education-materials/{educationMaterial}/progress', [EducationMaterialController::class, 'updateProgress']);
+    Route::post('/education-materials/{educationMaterial}/submit-quiz', [EducationMaterialController::class, 'submitQuiz']);
+    Route::post('/education-materials/{educationMaterial}/practice', [EducationMaterialController::class, 'submitPractice']);
+
+    // --- KOMUNITAS MAHASISWA (TUB-186) ---
+    Route::get('/communities', [CommunityController::class, 'index']);
+    Route::post('/communities', [CommunityController::class, 'store']);
+    Route::get('/communities/{community}', [CommunityController::class, 'show']);
+    Route::put('/communities/{community}', [CommunityController::class, 'update']);
+    Route::delete('/communities/{community}', [CommunityController::class, 'destroy']);
+    Route::post('/communities/{community}/join', [CommunityController::class, 'join']);
+    Route::delete('/communities/{community}/leave', [CommunityController::class, 'leave']);
+    Route::delete('/communities/{community}/members/{memberUserId}', [CommunityController::class, 'removeMember']);
+
+    Route::get('/community-posts', [CommunityPostController::class, 'index']);
+    Route::post('/community-posts', [CommunityPostController::class, 'store']);
+    Route::put('/community-posts/{communityPost}', [CommunityPostController::class, 'update']);
+    Route::delete('/community-posts/{communityPost}', [CommunityPostController::class, 'destroy']);
+    Route::post('/community-posts/{communityPost}/pin', [CommunityPostController::class, 'togglePin']);
+    Route::post('/community-posts/{communityPost}/like', [CommunityPostController::class, 'toggleLike']);
+    Route::post('/community-posts/{communityPost}/bookmark', [CommunityPostController::class, 'toggleBookmark']);
+    Route::get('/community-posts/{communityPost}/comments', [CommunityPostController::class, 'comments']);
+    Route::post('/community-posts/{communityPost}/comments', [CommunityPostController::class, 'storeComment']);
+    Route::delete('/community-posts/{communityPost}/comments/{comment}', [CommunityPostController::class, 'destroyComment']);
 });
