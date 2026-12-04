@@ -123,6 +123,11 @@ export default function MerchantJadwal() {
   };
 
   const openCreate = (date = '') => {
+    const todayIso = toISO(new Date());
+    if (date && date < todayIso) {
+      setToast({ type: 'error', message: 'Tidak dapat membuat jadwal pada tanggal yang sudah lewat.' });
+      return;
+    }
     loadCandidates();
     setModal({ open: true, mode: 'create', schedule: null, defaultDate: date });
   };
@@ -185,7 +190,11 @@ export default function MerchantJadwal() {
   };
 
   const schedules = data?.schedules || [];
-  const upcoming = data?.upcoming || [];
+  const upcoming = (data?.upcoming || []).filter((schedule) => {
+    if (!schedule.scheduled_date || !schedule.end_time) return true;
+    if (schedule.status === 'selesai' || schedule.status === 'dibatalkan') return false;
+    return new Date(`${schedule.scheduled_date}T${schedule.end_time}:00`) > new Date();
+  });
   const counts = data?.counts || { all: 0, wawancara: 0, upcoming: 0 };
   const jobPosts = data?.job_posts || [];
   const merchant = data?.merchant;

@@ -223,7 +223,9 @@ export default function JadwalCalendar({
                     key={iso}
                     className={`relative border-l border-pk-line ${isToday ? 'bg-[#F5FAFD]' : isWeekend ? 'bg-[#FAFCFD]' : 'bg-white'}`}
                     style={{ height: ROW_HEIGHT * HOURS.length }}
-                    onDoubleClick={() => onCreate?.(iso)}
+                    onDoubleClick={() => {
+                      if (iso >= todayISO) onCreate?.(iso);
+                    }}
                   >
                     {HOURS.map((hour) => (
                       <div key={hour} className="border-b border-pk-line" style={{ height: ROW_HEIGHT }} />
