@@ -1,31 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import { Award, Upload, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import api from '../../../api/axios';
-import { resolveStorageUrl } from '../../../utils/assetUrl';
+import BadgeVisual, { BADGE_COLORS, BADGE_ICONS } from '../../badges/BadgeVisual';
 
 const CRITERIA_OPTIONS = [
   {
-    value: 'verified_shifts',
-    label: 'Shift terverifikasi',
-    helper: 'Jumlah minimal shift yang telah diverifikasi merchant untuk memperoleh badge.',
+    value: 'completed_part_times',
+    label: 'Selesai Pekerjaan Part-Time',
+    helper: 'Jumlah minimal pekerjaan part-time yang selesai dan memiliki logbook terverifikasi.',
   },
   {
-    value: 'on_time_shifts',
-    label: 'Shift tepat waktu',
-    helper: 'Jumlah minimal shift tepat waktu yang diperlukan untuk memperoleh badge.',
-  },
-  {
-    value: 'verified_hours',
-    label: 'Jam kerja terverifikasi',
-    helper: 'Jumlah minimal jam kerja terverifikasi yang diperlukan untuk memperoleh badge.',
+    value: 'total_applications',
+    label: 'Jumlah Melamar (Apply)',
+    helper: 'Jumlah minimal lamaran yang dikirim mahasiswa melalui ParuhKita.',
   },
 ];
 
 function buildCriteriaLabel(type, target) {
   const value = Number(target) || 0;
-  if (type === 'on_time_shifts') return `Minimal ${value} shift tepat waktu`;
-  if (type === 'verified_hours') return `Minimal ${value} jam terverifikasi`;
-  return `Minimal ${value} shift terverifikasi`;
+  if (type === 'total_applications') return `Melamar minimal ${value} lowongan`;
+  return `Menyelesaikan ${value} pekerjaan part-time`;
 }
 
 function errorText(error) {
@@ -40,41 +34,32 @@ export default function BadgeFormModal({ badge = null, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({
     name: badge?.name || '',
     description: badge?.description || '',
-    criteria_type: badge?.criteria_type || 'verified_shifts',
-    criteria_target: badge?.criteria_target ?? 5,
+    tier_level: badge?.tier_level ?? 1,
+    criteria_type: badge?.criteria_type || 'completed_part_times',
+    criteria_target: badge?.criteria_target ?? 1,
+    color: badge?.color || '#2563EB',
+    icon_name: badge?.icon_name || 'award',
   }));
-  const [iconFile, setIconFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(() => (badge?.icon_path ? resolveStorageUrl(badge.icon_path) : ''));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  useEffect(() => () => {
-    if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
-  }, [previewUrl]);
-
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const criteria = CRITERIA_OPTIONS.find((option) => option.value === form.criteria_type) || CRITERIA_OPTIONS[0];
-
-  const handleIconChange = (event) => {
-    const file = event.target.files?.[0] || null;
-    setIconFile(file);
-    setPreviewUrl((current) => {
-      if (current.startsWith('blob:')) URL.revokeObjectURL(current);
-      return file ? URL.createObjectURL(file) : '';
-    });
-  };
 
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
     setErrorMessage('');
 
-    const payload = new FormData();
-    payload.append('name', form.name);
-    payload.append('description', form.description);
-    payload.append('criteria_type', form.criteria_type);
-    payload.append('criteria_target', String(Number(form.criteria_target) || 0));
-    if (iconFile) payload.append('icon', iconFile);
+    const payload = {
+      name: form.name,
+      description: form.description,
+      tier_level: Number(form.tier_level) || 1,
+      criteria_type: form.criteria_type,
+      criteria_target: Number(form.criteria_target) || 0,
+      color: form.color,
+      icon_name: form.icon_name,
+    };
 
     try {
       const endpoint = isEdit ? `/v1/admin/badges/${badge.id}` : '/v1/admin/badges';
@@ -102,18 +87,53 @@ export default function BadgeFormModal({ badge = null, onClose, onSaved }) {
 
         <form className="admin-modal-form" onSubmit={submit}>
           <div className="admin-field admin-badge-field-full">
-            <span>Ikon Badge</span>
-            <div className="admin-badge-upload">
-              <div className={`admin-badge-upload-preview ${previewUrl || badge?.icon_path ? '' : 'is-default'}`}>
-                {previewUrl ? <img src={previewUrl} alt="Pratinjau ikon badge" /> : <Award size={30} />}
-              </div>
+            <span>Pratinjau Lencana</span>
+            <div className="admin-badge-visual-preview">
+              <BadgeVisual color={form.color} iconName={form.icon_name} size="lg" />
               <div>
-                <label htmlFor="badgeIconInput" className="admin-button admin-button-outline admin-badge-upload-button">
-                  <Upload size={15} /> Unggah Ikon
-                </label>
-                <input id="badgeIconInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="admin-badge-file-input" onChange={handleIconChange} />
-                <p className="admin-badge-helper">Ikon lencana dipilih. Format JPG, PNG, WEBP, atau SVG maks 2MB.</p>
+                <p className="admin-badge-visual-name">{form.name || 'Nama Badge'}</p>
+                <p className="admin-badge-helper">Level {Number(form.tier_level) || 1} · {buildCriteriaLabel(form.criteria_type, form.criteria_target)}</p>
               </div>
+            </div>
+          </div>
+
+          <div className="admin-field admin-badge-field-full">
+            <span>Warna Badge *</span>
+            <div className="admin-badge-color-options" role="radiogroup" aria-label="Pilih warna badge">
+              {BADGE_COLORS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.color === option.value}
+                  title={option.label}
+                  onClick={() => setField('color', option.value)}
+                  className={`admin-badge-color-swatch ${form.color === option.value ? 'is-selected' : ''}`}
+                  style={{ backgroundColor: option.value }}
+                >
+                  <span className="sr-only">{option.label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="admin-badge-helper">Pilih warna preset untuk lencana badge.</p>
+          </div>
+
+          <div className="admin-field admin-badge-field-full">
+            <span>Ikon Badge *</span>
+            <div className="admin-badge-icon-options" role="radiogroup" aria-label="Pilih ikon badge">
+              {BADGE_ICONS.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.icon_name === value}
+                  onClick={() => setField('icon_name', value)}
+                  className={`admin-badge-icon-option ${form.icon_name === value ? 'is-selected' : ''}`}
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -121,14 +141,18 @@ export default function BadgeFormModal({ badge = null, onClose, onSaved }) {
 
           <label className="admin-field admin-badge-field-full"><span>Deskripsi Badge *</span><textarea required maxLength={2000} rows={3} value={form.description} onChange={(event) => setField('description', event.target.value)} placeholder="Jelaskan pencapaian yang diwakili badge ini." /></label>
 
+          <label className="admin-field"><span>Tingkatan (Level) *</span>
+            <input type="number" min="1" max="100" required value={form.tier_level} onChange={(event) => setField('tier_level', event.target.value)} placeholder="Contoh: 1" />
+          </label>
+
           <label className="admin-field"><span>Jenis Kriteria *</span>
             <select required value={form.criteria_type} onChange={(event) => setField('criteria_type', event.target.value)}>
               {CRITERIA_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
 
-          <label className="admin-field"><span>Kriteria Pencapaian *</span>
-            <input type="number" min="1" required value={form.criteria_target} onChange={(event) => setField('criteria_target', event.target.value)} placeholder="Masukkan jumlah minimal shift terverifikasi" />
+          <label className="admin-field"><span>Target Kriteria *</span>
+            <input type="number" min="1" required value={form.criteria_target} onChange={(event) => setField('criteria_target', event.target.value)} placeholder="Masukkan jumlah minimal pencapaian" />
           </label>
 
           <div className="admin-field admin-badge-field-full">

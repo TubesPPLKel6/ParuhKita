@@ -15,7 +15,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
 import { resolveStorageUrl } from '../../utils/assetUrl';
+import RankPill from '../../components/student/RankPill';
 import LogbookStatusPill from '../../components/logbook/LogbookStatusPill';
 import LogbookFormModal from '../../components/student/logbook/LogbookFormModal';
 import DeleteLogbookModal from '../../components/student/logbook/DeleteLogbookModal';
@@ -34,6 +36,7 @@ const STATUS_OPTIONS = [
 ];
 
 export default function LogbookKerja() {
+  const { user } = useAuth();
   const [activeJob, setActiveJob] = useState(null);
   const [logbooks, setLogbooks] = useState([]);
   const [meta, setMeta] = useState({ total: 0, available_months: [] });
@@ -115,9 +118,15 @@ export default function LogbookKerja() {
             <NotebookPen className="h-3.5 w-3.5" />
             Aktivitas Kerja
           </div>
-          <h1 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight text-pk-navy">
-            Logbook Kerja
-          </h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-pk-navy">
+              Logbook Kerja
+            </h1>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {user?.name && <span className="text-[12px] font-semibold text-pk-navy">{user.name}</span>}
+            <RankPill rank={user?.current_rank} size="xs" showName={false} solid />
+          </div>
           <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-pk-muted">
             Catat aktivitas harian dan pantau verifikasi dari merchant.
           </p>
@@ -157,8 +166,11 @@ export default function LogbookKerja() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-pk-muted">
                   Pekerjaan Aktif
                 </p>
-                <h2 className="mt-1 text-[15px] font-extrabold text-pk-navy">{activeJob.job_title}</h2>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <h2 className="text-[15px] font-extrabold text-pk-navy">{activeJob.job_title}</h2>
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-pk-muted">
+                  {activeJob.student_name && <span className="font-semibold text-pk-navy">{activeJob.student_name}</span>}
                   <span className="font-semibold text-pk-primary">{activeJob.merchant_name}</span>
                   {activeJob.merchant_location && (
                     <span className="inline-flex items-center gap-1">

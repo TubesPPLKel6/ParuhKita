@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\EducationMaterialController;
 use App\Http\Controllers\Api\CommunityController;
 use App\Http\Controllers\Api\CommunityPostController;
 use App\Http\Controllers\Api\BadgeController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\WorkLogbookController;
 use Illuminate\Support\Facades\Route;
 
@@ -85,6 +86,8 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::get('/student/workplace-survey-reviews', [WorkplaceSurveyController::class, 'studentSummaries']);
     Route::post('/student/workplace-surveys', [WorkplaceSurveyController::class, 'store']);
     Route::get('/student/notifications', [JobController::class, 'studentNotifications']);
+    Route::get('/student/notifications/inbox', [NotificationController::class, 'index']);
+    Route::patch('/student/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
     Route::get('/job-posts/{jobPost}/merchant-reviews', [WorkplaceSurveyController::class, 'jobReviews']);
     Route::get('/merchants/{merchantProfile}/surveys', [WorkplaceSurveyController::class, 'merchantIndex']);
     Route::get('/jobs', [JobController::class, 'index']);
@@ -154,6 +157,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::match(['put', 'post'], '/admin/badges/{badge}', [BadgeController::class, 'update']);
     Route::delete('/admin/badges/{badge}', [BadgeController::class, 'destroy']);
     Route::get('/admin/user-badges', [BadgeController::class, 'userBadgeIndex']);
+    Route::post('/admin/badges/achievements/{userBadge}/revoke', [BadgeController::class, 'revokeUserBadge']);
     Route::delete('/admin/user-badges/{userBadge}', [BadgeController::class, 'destroyUserBadge']);
     Route::get('/student/badges', [BadgeController::class, 'studentBadges']);
 

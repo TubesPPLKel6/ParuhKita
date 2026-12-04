@@ -180,7 +180,80 @@ class WorkLogbookSeeder extends Seeder
             );
         }
 
-        $this->command?->info('WorkLogbookSeeder: Kopi Sela, lowongan barista, dan 3 logbook demo berhasil disiapkan.');
+        // Tambahan riwayat pekerjaan selesai untuk Budi agar rank level 2
+        // (minimal 3 pekerjaan part-time terverifikasi) dapat diraih saat seeding.
+        $extraJobs = [
+            [
+                'title' => 'Pramusaji Part-Time (Demo Rank)',
+                'schedule' => 'Selasa & Kamis · 08.00–12.00',
+                'work_date' => '2026-10-06',
+            ],
+            [
+                'title' => 'Staf Kebersihan Part-Time (Demo Rank)',
+                'schedule' => 'Sabtu · 07.00–11.00',
+                'work_date' => '2026-10-10',
+            ],
+        ];
+
+        foreach ($extraJobs as $index => $extra) {
+            $extraJob = JobPost::updateOrCreate(
+                [
+                    'merchant_profile_id' => $profile->id,
+                    'title' => $extra['title'],
+                ],
+                [
+                    'category' => 'Food & Beverage',
+                    'subcategory' => 'Pramusaji',
+                    'schedule' => $extra['schedule'],
+                    'location' => $job->location,
+                    'wage' => 'Rp23.000/jam',
+                    'quota' => 1,
+                    'description' => 'Lowongan demo untuk melengkapi riwayat pekerjaan part-time mahasiswa.',
+                    'status' => 'archived',
+                ]
+            );
+
+            $extraApplication = JobApplication::updateOrCreate(
+                [
+                    'job_post_id' => $extraJob->id,
+                    'user_id' => $budi->id,
+                ],
+                [
+                    'status' => 'accepted',
+                    'merchant_note' => 'Pekerjaan demo telah diselesaikan dengan baik.',
+                    'motivation' => 'Melengkapi pengalaman kerja part-time untuk evaluasi rank.',
+                ]
+            );
+
+            WorkLogbook::updateOrCreate(
+                [
+                    'user_id' => $budi->id,
+                    'merchant_id' => $merchantUser->id,
+                    'work_date' => $extra['work_date'],
+                    'start_time' => '08:00',
+                ],
+                [
+                    'job_application_id' => $extraApplication->id,
+                    'job_title' => $extraJob->title,
+                    'merchant_name' => $profile->merchant_name,
+                    'merchant_location' => $job->location,
+                    'end_time' => '12:00',
+                    'duration_hours' => 4,
+                    'activity_description' => 'Menyelesaikan pekerjaan demo part-time sebagai bagian dari riwayat kerja terverifikasi.',
+                    'evidence_path' => null,
+                    'evidence_name' => null,
+                    'status' => 'verified',
+                    'merchant_note' => 'Aktivitas sesuai dan pekerjaan telah selesai.',
+                    'verified_by' => $merchantUser->id,
+                    'verified_at' => now()->subDays(20 + $index),
+                ]
+            );
+        }
+
+        // Pastikan pekerjaan aktif utama Budi tetap Kopi Sela (bukan job demo).
+        $budiApplication->touch();
+
+        $this->command?->info('WorkLogbookSeeder: Kopi Sela, lowongan barista, dan logbook demo berhasil disiapkan.');
     }
 
     private function pdfContent(string $title): string

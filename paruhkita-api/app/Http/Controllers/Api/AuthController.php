@@ -48,7 +48,7 @@ class AuthController extends Controller
             'status'  => true,
             'message' => 'Registrasi berhasil',
             'data'    => [
-                'user'  => $user,
+                'user'  => $this->formatUser($user),
                 'token' => $token,
             ],
         ], 201);
@@ -86,7 +86,7 @@ class AuthController extends Controller
             'status'  => true,
             'message' => 'Login berhasil',
             'data'    => [
-                'user'  => $user,
+                'user'  => $this->formatUser($user),
                 'token' => $token,
             ],
         ]);
@@ -112,7 +112,20 @@ class AuthController extends Controller
     {
         return response()->json([
             'status' => true,
-            'data'   => $request->user()->load('merchantProfile'),
+            'data'   => $this->formatUser($request->user()),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatUser(User $user): array
+    {
+        $user->loadMissing('merchantProfile');
+
+        return array_merge($user->toArray(), [
+            'current_rank' => $user->rankPayload(),
+            'badge_stats' => $user->badgeStats(),
         ]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StudentProfile;
 use App\Services\ActivityLogService;
+use App\Services\BadgeAwardService;
 use App\Models\StudentSkill;
 use App\Models\StudentAvailability;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ class ProfileController extends Controller
             'studentAvailabilities',
         ]);
 
+        app(BadgeAwardService::class)->evaluateForStudent($user->id);
+
         return response()->json([
             'status' => true,
             'data'   => $this->formatProfile($user),
@@ -46,6 +49,8 @@ class ProfileController extends Controller
             'studentSkills',
             'studentAvailabilities',
         ])->findOrFail($userId);
+
+        app(BadgeAwardService::class)->evaluateForStudent($user->id);
 
         return response()->json([
             'status' => true,
@@ -271,6 +276,8 @@ class ProfileController extends Controller
             'name'  => $user->name,
             'email' => $user->email,
             'role'  => $user->role,
+            'current_rank' => $user->rankPayload(),
+            'badge_stats' => $user->badgeStats(),
             'profile' => $profile ? [
                 'photo_url'       => $profile->photo_url,
                 'photo_base64'    => $photoBase64,

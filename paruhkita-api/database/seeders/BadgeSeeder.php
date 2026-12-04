@@ -5,75 +5,111 @@ namespace Database\Seeders;
 use App\Models\Badge;
 use App\Models\User;
 use App\Models\UserBadge;
+use App\Services\BadgeAwardService;
 use Illuminate\Database\Seeder;
 
 class BadgeSeeder extends Seeder
 {
+    /**
+     * Badge demo lama yang diganti oleh sistem rank/tingkatan baru.
+     */
+    private const LEGACY_BADGE_NAMES = [
+        '5 Shift Terverifikasi',
+        'Pekerja Tepat Waktu',
+        '20 Shift Terverifikasi',
+        '100 Jam Kerja',
+    ];
+
+    private const LEGACY_CRITERIA_TYPES = [
+        'verified_shifts',
+        'on_time_shifts',
+        'verified_hours',
+    ];
+
     public function run(): void
     {
-        $badges = [
+        $ranks = [
             [
-                'name' => '5 Shift Terverifikasi',
-                'description' => 'Menyelesaikan 5 shift yang telah diverifikasi merchant.',
-                'criteria_type' => 'verified_shifts',
+                'name' => 'Pejuang Tangguh',
+                'description' => 'Menyelesaikan pekerjaan part-time pertamamu dengan bukti logbook terverifikasi.',
+                'tier_level' => 1,
+                'criteria_type' => 'completed_part_times',
+                'criteria_target' => 1,
+                'color' => '#2563EB',
+                'icon_name' => 'award',
+            ],
+            [
+                'name' => 'Konsisten',
+                'description' => 'Menyelesaikan tiga pekerjaan part-time dengan bukti logbook terverifikasi.',
+                'tier_level' => 2,
+                'criteria_type' => 'completed_part_times',
+                'criteria_target' => 3,
+                'color' => '#059669',
+                'icon_name' => 'star',
+            ],
+            [
+                'name' => 'Pekerja Andal',
+                'description' => 'Menyelesaikan lima pekerjaan part-time dengan bukti logbook terverifikasi.',
+                'tier_level' => 3,
+                'criteria_type' => 'completed_part_times',
                 'criteria_target' => 5,
-                'criteria_label' => 'Minimal 5 shift terverifikasi',
+                'color' => '#D97706',
+                'icon_name' => 'trophy',
             ],
             [
-                'name' => 'Pekerja Tepat Waktu',
-                'description' => 'Hadir tepat waktu pada 5 shift kerja.',
-                'criteria_type' => 'on_time_shifts',
-                'criteria_target' => 5,
-                'criteria_label' => 'Minimal 5 shift tepat waktu',
+                'name' => 'Pemburu Peluang',
+                'description' => 'Aktif melamar minimal sepuluh lowongan paruh waktu di ParuhKita.',
+                'tier_level' => 4,
+                'criteria_type' => 'total_applications',
+                'criteria_target' => 10,
+                'color' => '#DC2626',
+                'icon_name' => 'shield',
             ],
             [
-                'name' => '20 Shift Terverifikasi',
-                'description' => 'Menyelesaikan 20 shift yang telah diverifikasi merchant.',
-                'criteria_type' => 'verified_shifts',
-                'criteria_target' => 20,
-                'criteria_label' => 'Minimal 20 shift terverifikasi',
-            ],
-            [
-                'name' => '100 Jam Kerja',
-                'description' => 'Mengumpulkan 100 jam kerja yang telah diverifikasi merchant.',
-                'criteria_type' => 'verified_hours',
-                'criteria_target' => 100,
-                'criteria_label' => 'Minimal 100 jam terverifikasi',
+                'name' => 'Profesional',
+                'description' => 'Menyelesaikan sepuluh pekerjaan part-time dengan bukti logbook terverifikasi.',
+                'tier_level' => 5,
+                'criteria_type' => 'completed_part_times',
+                'criteria_target' => 10,
+                'color' => '#7C3AED',
+                'icon_name' => 'crown',
             ],
         ];
 
-        $masterBadges = [];
-        foreach ($badges as $badge) {
-            $masterBadges[$badge['name']] = Badge::firstOrCreate(
-                ['name' => $badge['name']],
-                $badge
+        $isLegacy = fn ($query) => $query
+            ->whereIn('name', self::LEGACY_BADGE_NAMES)
+            ->orWhereIn('criteria_type', self::LEGACY_CRITERIA_TYPES);
+
+        UserBadge::query()
+            ->whereHas('badge', $isLegacy)
+            ->delete();
+
+        Badge::query()
+            ->where($isLegacy)
+            ->delete();
+
+        foreach ($ranks as $rank) {
+            $rank['criteria_label'] = $this->labelFor($rank['criteria_type'], $rank['criteria_target']);
+            Badge::updateOrCreate(
+                ['name' => $rank['name']],
+                $rank
             );
         }
 
         $budi = User::where('email', 'mahasiswa@paruhkita.test')->first();
         if ($budi) {
-            $this->award($budi, $masterBadges['5 Shift Terverifikasi'], now()->subMonths(2));
-            $this->award($budi, $masterBadges['Pekerja Tepat Waktu'], now()->subMonth());
+            app(BadgeAwardService::class)->evaluateForStudent($budi->id);
         }
 
-        $anotherStudent = User::query()
-            ->where('role', 'mahasiswa')
-            ->where('email', '!=', 'mahasiswa@paruhkita.test')
-            ->orderBy('id')
-            ->first();
-
-        if ($anotherStudent) {
-            $this->award($anotherStudent, $masterBadges['5 Shift Terverifikasi'], now()->subWeeks(3));
-        }
-
-        $this->command?->info('Master badge dan contoh pencapaian mahasiswa berhasil disiapkan.');
+        $this->command?->info('Master rank/badge dan pencapaian demo mahasiswa berhasil disiapkan.');
     }
 
-    private function award(User $user, Badge $badge, $awardedAt): void
+    private function labelFor(string $criteriaType, int $target): string
     {
-        UserBadge::firstOrCreate(
-            ['user_id' => $user->id, 'badge_id' => $badge->id],
-            ['awarded_at' => $awardedAt]
-        );
+        return match ($criteriaType) {
+            'completed_part_times' => "Menyelesaikan {$target} pekerjaan part-time",
+            'total_applications' => "Melamar minimal {$target} lowongan",
+            default => "Minimal {$target} pencapaian",
+        };
     }
 }
