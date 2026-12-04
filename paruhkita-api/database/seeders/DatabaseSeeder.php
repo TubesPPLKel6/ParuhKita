@@ -32,7 +32,10 @@ class DatabaseSeeder extends Seeder
                 'university'      => 'Universitas Gadjah Mada',
                 'faculty'         => 'Teknik',
                 'major'           => 'Informatika',
+                'degree_level'    => 'S1',
+                'entry_year'      => 2022,
                 'graduation_year' => 2026,
+                'is_currently_studying' => true,
                 'gpa'             => 3.75,
                 'linkedin_url'    => 'https://linkedin.com/in/budisantoso',
                 'experiences'     => [
@@ -182,8 +185,9 @@ class DatabaseSeeder extends Seeder
                 'category' => 'Food & Beverage',
                 'subcategory' => 'Barista',
                 'schedule' => 'Senin, Rabu, Jumat · 16.00–20.00',
+                'location' => 'Jl. Kaliurang, Yogyakarta',
                 'wage' => 'Rp25.000/jam',
-                'quota' => '2 orang',
+                'quota' => 2,
                 'description' => 'Menyiapkan minuman, melayani pelanggan, dan menjaga kebersihan area kerja.',
             ],
             [
@@ -191,8 +195,9 @@ class DatabaseSeeder extends Seeder
                 'category' => 'Food & Beverage',
                 'subcategory' => 'Pramusaji',
                 'schedule' => 'Sabtu-Minggu · 08.00–13.00',
+                'location' => 'Jl. Kaliurang, Yogyakarta',
                 'wage' => 'Rp23.000/jam',
-                'quota' => '2 orang',
+                'quota' => 2,
                 'description' => 'Membantu pelayanan pelanggan dan menyiapkan area makan.',
             ],
         ] as $jobData) {
@@ -212,9 +217,20 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // Logbook kerja mahasiswa & merchant demo (TUB-181)
+        // Dijalankan lebih dulu agar data pekerjaan selesai tersedia saat
+        // BadgeSeeder mengevaluasi rank mahasiswa (TUB-180).
+        $this->call(WorkLogbookSeeder::class);
+
+        // Master badge/rank & contoh pencapaian mahasiswa (TUB-180)
+        $this->call(BadgeSeeder::class);
+
         if ($this->command && app()->environment('local')) {
             $this->call(VerificationDemoSeeder::class);
         }
+
+        $this->seedSeleniumVerificationStudents();
+        $this->seedSeleniumCvStudents();
 
         $this->command->info('Seeder selesai! Akun testing:');
         $this->command->table(
@@ -225,5 +241,88 @@ class DatabaseSeeder extends Seeder
                 ['Admin',     'admin@paruhkita.test',     'password123'],
             ]
         );
+    }
+
+    private function seedSeleniumVerificationStudents(): void
+    {
+        foreach (range(1, 5) as $case) {
+            $user = User::firstOrCreate(
+                ['email' => "selenium.student.tc0{$case}@paruhkita.test"],
+                [
+                    'name' => "Selenium Mahasiswa TC-0{$case}",
+                    'password' => Hash::make('password123'),
+                    'role' => 'mahasiswa',
+                ]
+            );
+
+            $user->studentProfile()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'university' => 'Universitas Selenium Indonesia',
+                    'faculty' => 'Fakultas Pengujian',
+                    'major' => 'Sistem Informasi',
+                    'nim' => null,
+                    'ktm_file_path' => null,
+                    'is_verified' => false,
+                    'verification_status' => 'not_submitted',
+                    'verification_submitted_at' => null,
+                    'verified_at' => null,
+                    'verified_by_user_id' => null,
+                    'verification_note' => null,
+                ]
+            );
+        }
+    }
+
+    private function seedSeleniumCvStudents(): void
+    {
+        foreach (range(1, 5) as $case) {
+            $name = "Selenium CV TC-0{$case}";
+            $user = User::firstOrCreate(
+                ['email' => "selenium.cv.tc0{$case}@paruhkita.test"],
+                [
+                    'name' => $name,
+                    'password' => Hash::make('password123'),
+                    'role' => 'mahasiswa',
+                ]
+            );
+            $user->update(['name' => $name]);
+
+            $user->studentProfile()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'phone' => '08120000000' . $case,
+                    'bio' => null,
+                    'university' => 'Universitas Selenium Indonesia',
+                    'faculty' => 'Fakultas Ilmu Komputer',
+                    'major' => 'Sistem Informasi',
+                    'degree_level' => 'S1',
+                    'entry_year' => 2023,
+                    'graduation_year' => 2027,
+                    'is_currently_studying' => true,
+                    'gpa' => 3.50,
+                    'linkedin_url' => null,
+                    'github_url' => null,
+                    'instagram_url' => null,
+                    'is_profile_public' => true,
+                    'experiences' => [],
+                    'portfolio_projects' => [],
+                    'nim' => null,
+                    'ktm_file_path' => null,
+                    'is_verified' => false,
+                    'verification_status' => 'not_submitted',
+                    'verification_submitted_at' => null,
+                    'verified_at' => null,
+                    'verified_by_user_id' => null,
+                    'verification_note' => null,
+                ]
+            );
+
+            $user->studentSkills()->delete();
+            $user->studentAvailabilities()->delete();
+        }
+
+        $this->call(EducationMaterialSeeder::class);
+        $this->call(CommunitySeeder::class);
     }
 }

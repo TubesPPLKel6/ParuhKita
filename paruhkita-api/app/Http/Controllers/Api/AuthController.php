@@ -20,7 +20,7 @@ class AuthController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
-            'role'     => 'sometimes|in:mahasiswa,merchant,admin',
+            'role'     => 'sometimes|in:mahasiswa,merchant',
             'phone'    => 'nullable|string',
         ]);
 
@@ -48,7 +48,7 @@ class AuthController extends Controller
             'status'  => true,
             'message' => 'Registrasi berhasil',
             'data'    => [
-                'user'  => $user,
+                'user'  => $this->formatUser($user),
                 'token' => $token,
             ],
         ], 201);
@@ -72,6 +72,13 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->account_status !== 'active') {
+            return response()->json([
+                'status' => false,
+                'message' => 'Akun ini sedang dinonaktifkan. Hubungi admin untuk bantuan.',
+            ], 403);
+        }
+
         $user->load('merchantProfile');
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -79,7 +86,7 @@ class AuthController extends Controller
             'status'  => true,
             'message' => 'Login berhasil',
             'data'    => [
-                'user'  => $user,
+                'user'  => $this->formatUser($user),
                 'token' => $token,
             ],
         ]);
@@ -105,7 +112,20 @@ class AuthController extends Controller
     {
         return response()->json([
             'status' => true,
-            'data'   => $request->user()->load('merchantProfile'),
+            'data'   => $this->formatUser($request->user()),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatUser(User $user): array
+    {
+        $user->loadMissing('merchantProfile');
+
+        return array_merge($user->toArray(), [
+            'current_rank' => $user->rankPayload(),
+            'badge_stats' => $user->badgeStats(),
         ]);
     }
 }

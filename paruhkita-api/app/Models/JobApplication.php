@@ -19,6 +19,11 @@ class JobApplication extends Model
         return $this->belongsTo(JobPost::class);
     }
 
+    public function conversation()
+    {
+        return $this->hasOne(Conversation::class);
+    }
+
     public function student()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -47,5 +52,10 @@ class JobApplication extends Model
     public function feedbackReport()
     {
         return $this->hasOne(ApplicationFeedbackReport::class);
+    }
+
+    public function workLogbooks()
+    {
+        return $this->hasMany(WorkLogbook::class);
     }
 }

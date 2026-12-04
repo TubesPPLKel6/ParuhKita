@@ -25,6 +25,7 @@ export default function KesiapanKarier() {
   const { user } = useAuth();
   const [profileData, setProfileData] = useState(null);
   const [cvList, setCvList] = useState([]);
+  const [eduStats, setEduStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [nim, setNim] = useState('');
   const [ktmFile, setKtmFile] = useState(null);
@@ -34,12 +35,14 @@ export default function KesiapanKarier() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [profRes, cvRes] = await Promise.all([
+        const [profRes, cvRes, eduRes] = await Promise.all([
           api.get('/v1/profile'),
-          api.get('/v1/cv')
+          api.get('/v1/cv'),
+          api.get('/v1/education-materials').catch(() => null),
         ]);
         if (profRes.data.status) setProfileData(profRes.data.data);
         if (cvRes.data.status) setCvList(cvRes.data.data);
+        if (eduRes?.data?.status) setEduStats(eduRes.data.meta?.stats || null);
       } catch (err) {
         console.error('Error fetching data:', err);
       } finally {
@@ -429,10 +432,18 @@ export default function KesiapanKarier() {
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <Circle className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                  {(eduStats?.completed_count || 0) > 0 ? (
+                    <CheckCircle2 className="w-4 h-4 text-[#00B4D8] shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                  )}
                   <div>
-                    <p className="font-bold text-[#102C4D]">Latihan wawancara</p>
-                    <p className="text-[11px] text-slate-400">Belum selesai</p>
+                    <p className="font-bold text-[#102C4D]">Materi edukasi &amp; wawancara</p>
+                    <p className={`text-[11px] ${(eduStats?.completed_count || 0) > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+                      {eduStats
+                        ? `${eduStats.completed_count}/${eduStats.total_materials} materi selesai (${eduStats.completion_percentage}%)`
+                        : 'Belum selesai'}
+                    </p>
                   </div>
                 </div>
 
@@ -441,12 +452,15 @@ export default function KesiapanKarier() {
               {/* Helper CTA */}
               <div className="mt-6 pt-4 border-t border-[#D8E5EE]">
                 <p className="text-[11px] text-[#536B82] leading-relaxed mb-3">
-                  Satu langkah lagi: latih jawabanmu sebelum wawancara!
+                  Pelajari panduan CV, portofolio, wawancara, komunikasi profesional, dan hak pekerja!
                 </p>
-                <button className="w-full py-2.5 px-4 bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
-                  <span>Mulai latihan</span>
+                <Link
+                  to="/materi-edukasi?category=wawancara"
+                  className="w-full py-2.5 px-4 bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
+                >
+                  <span>Buka materi edukasi</span>
                   <ChevronRight className="w-4 h-4" />
-                </button>
+                </Link>
               </div>
 
             </div>
@@ -471,10 +485,10 @@ export default function KesiapanKarier() {
         <section className="mt-12">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-bold text-[#102C4D]">Sertifikat &amp; kemampuan</h2>
-            <a href="#" className="text-xs font-bold text-[#023E8A] hover:text-[#00B4D8] flex items-center gap-1 transition">
-              <span>Jelajahi kursus</span>
+            <Link to="/materi-edukasi" className="text-xs font-bold text-[#023E8A] hover:text-[#00B4D8] flex items-center gap-1 transition">
+              <span>Jelajahi materi edukasi</span>
               <ChevronRight className="w-3.5 h-3.5" />
-            </a>
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
