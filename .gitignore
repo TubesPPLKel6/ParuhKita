@@ -16,6 +16,11 @@ paruhkita-api/public/hot/
 paruhkita-api/.phpunit.result.cache
 paruhkita-api/.phpunit.cache/
 
+# Hasil pengujian Selenium / Python
+.pytest_cache/
+__pycache__/
+selenium-artifacts/
+
 # OS & editor
 .DS_Store
 Thumbs.db
