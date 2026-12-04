@@ -69,6 +69,16 @@ class User extends Authenticatable
         return $this->hasMany(StudentPortfolio::class);
     }
 
+    public function candidateShortlistItems()
+    {
+        return $this->hasMany(CandidateShortlistItem::class, 'student_user_id');
+    }
+
+    public function performanceEvaluations()
+    {
+        return $this->hasMany(PerformanceEvaluation::class, 'student_user_id');
+    }
+
     public function userBadges()
     {
         return $this->hasMany(UserBadge::class);

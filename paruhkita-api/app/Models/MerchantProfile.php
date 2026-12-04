@@ -56,4 +56,14 @@ class MerchantProfile extends Model
     {
         return $this->hasMany(QuickReplyTemplate::class);
     }
+
+    public function candidateShortlists()
+    {
+        return $this->hasMany(CandidateShortlist::class);
+    }
+
+    public function performanceEvaluations()
+    {
+        return $this->hasMany(PerformanceEvaluation::class);
+    }
 }

@@ -55,11 +55,15 @@ class MerchantScheduleController extends Controller
         ]);
 
         $weekStart = !empty($validated['week_start'])
-            ? Carbon::parse($validated['week_start'])->startOfWeek(Carbon::MONDAY)
-            : Carbon::now()->startOfWeek(Carbon::MONDAY);
+            ? Carbon::parse($validated['week_start'], 'Asia/Jakarta')->startOfWeek(Carbon::MONDAY)
+            : Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY);
 
         $weekStart->startOfDay();
         $weekEnd = $weekStart->copy()->addDays(6)->endOfDay();
+
+        $now = Carbon::now('Asia/Jakarta');
+        $today = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
 
         $baseQuery = InterviewSchedule::query()
             ->where('merchant_profile_id', $profile->id);
@@ -91,8 +95,14 @@ class MerchantScheduleController extends Controller
         $schedules = $weekQuery->get()->map(fn (InterviewSchedule $schedule) => $this->presentSchedule($schedule));
 
         $upcoming = (clone $baseQuery)
-            ->whereDate('scheduled_date', '>=', Carbon::now()->toDateString())
-            ->where('status', '!=', 'dibatalkan')
+            ->whereNotIn('status', ['dibatalkan', 'selesai'])
+            ->where(function ($query) use ($today, $currentTime) {
+                $query->whereDate('scheduled_date', '>', $today)
+                    ->orWhere(function ($sameDay) use ($today, $currentTime) {
+                        $sameDay->whereDate('scheduled_date', $today)
+                            ->where('end_time', '>', $currentTime);
+                    });
+            })
             ->with([
                 'candidate:id,name,email',
                 'candidate.studentProfile:id,user_id,university,major,degree_level',
@@ -127,7 +137,7 @@ class MerchantScheduleController extends Controller
                 ],
                 'job_posts' => $jobPosts,
                 'merchant' => $this->presentMerchant($profile),
-                'today' => Carbon::now()->toDateString(),
+                'today' => $today,
             ],
         ]);
     }
@@ -196,10 +206,12 @@ class MerchantScheduleController extends Controller
     {
         $profile = $this->merchantProfile($request);
         $validated = $this->validatePayload($request);
+        $this->ensureNotPastDate($validated['scheduled_date'], $validated['client_today'] ?? null);
 
         $application = JobApplication::with('jobPost')->findOrFail($validated['job_application_id']);
         abort_unless($application->jobPost?->merchant_profile_id === $profile->id, 404, 'Lamaran tidak ditemukan.');
 
+        $this->ensureScheduleMatchesAvailability($application, $validated['scheduled_date'], $validated['availability_label'] ?? null);
         $this->ensureNoConflict($profile->id, $validated['scheduled_date'], $validated['start_time'], $validated['end_time']);
 
         $schedule = DB::transaction(function () use ($profile, $application, $validated) {
@@ -257,8 +269,13 @@ class MerchantScheduleController extends Controller
             'location' => 'sometimes|string|max:500',
             'availability_label' => 'nullable|string|max:255',
             'note' => 'nullable|string|max:1000',
+            'client_today' => 'nullable|date',
             'status' => ['sometimes', Rule::in(['terjadwal', 'dikonfirmasi', 'selesai', 'dibatalkan'])],
         ]);
+
+        if (array_key_exists('scheduled_date', $validated)) {
+            $this->ensureNotPastDate($validated['scheduled_date'], $validated['client_today'] ?? null);
+        }
 
         $application = null;
         if (isset($validated['job_application_id'])) {
@@ -278,6 +295,16 @@ class MerchantScheduleController extends Controller
 
         if (($validated['status'] ?? $schedule->status) !== 'dibatalkan') {
             $this->ensureNoConflict($profile->id, $date, $start, $end, $schedule->id);
+        }
+
+        $applicationForValidation = $application
+            ?? $schedule->application()->with('student.studentAvailabilities')->first();
+        if ($applicationForValidation) {
+            $this->ensureScheduleMatchesAvailability(
+                $applicationForValidation,
+                $date,
+                $validated['availability_label'] ?? $schedule->availability_label
+            );
         }
 
         $schedule->fill([
@@ -446,12 +473,74 @@ class MerchantScheduleController extends Controller
             'location' => 'required|string|max:500',
             'availability_label' => 'nullable|string|max:255',
             'note' => 'nullable|string|max:1000',
+            'client_today' => 'nullable|date',
         ]);
     }
 
-    private function ensureNoConflict(int $merchantProfileId, string $date, string $start, string $end, ?int $ignoreId = null): void
+    private function ensureNotPastDate(string $date, ?string $clientToday = null): void
     {
-        $conflict = InterviewSchedule::query()
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+
+        if ($clientToday) {
+            $clientDate = Carbon::parse($clientToday, 'Asia/Jakarta')->toDateString();
+            if ($clientDate > $today) {
+                $today = $clientDate;
+            }
+        }
+
+        $scheduledDate = Carbon::parse($date, 'Asia/Jakarta')->toDateString();
+
+        if ($scheduledDate < $today) {
+            throw ValidationException::withMessages([
+                'scheduled_date' => ['Tanggal seleksi tidak boleh pada hari yang sudah lewat.'],
+            ]);
+        }
+    }
+
+    private function ensureScheduleMatchesAvailability(
+        JobApplication $application,
+        string $date,
+        ?string $availabilityLabel
+    ): void {
+        $label = trim((string) $availabilityLabel);
+        if ($label === '') {
+            return;
+        }
+
+        $application->loadMissing('student.studentAvailabilities');
+        $availability = $application->student?->studentAvailabilities
+            ->first(fn ($item) => $this->availabilityLabel($item) === $label);
+
+        $expectedDay = $availability?->day_of_week;
+        if (!$expectedDay) {
+            $expectedDay = trim(explode(',', $label)[0] ?? '');
+        }
+
+        if (!in_array($expectedDay, array_values(self::DAY_NAMES), true)) {
+            return;
+        }
+
+        $dateDay = self::DAY_NAMES[Carbon::parse($date, 'Asia/Jakarta')->format('l')] ?? null;
+
+        if ($dateDay !== $expectedDay) {
+            throw ValidationException::withMessages([
+                'scheduled_date' => [
+                    "Tanggal seleksi harus jatuh pada hari {$expectedDay} sesuai ketersediaan kandidat.",
+                ],
+            ]);
+        }
+    }
+
+    private function availabilityLabel($availability): string
+    {
+        return $availability->day_of_week . ', '
+            . str_replace(':', '.', substr((string) $availability->start_time, 0, 5))
+            . ' – '
+            . str_replace(':', '.', substr((string) $availability->end_time, 0, 5));
+    }
+
+    private function ensureNoConflict(int $merchantProfileId, string $date, string $start, string $end, ?int $ignoreId = null): void
+    {        $conflict = InterviewSchedule::query()
             ->where('merchant_profile_id', $merchantProfileId)
             ->whereDate('scheduled_date', $date)
             ->where('status', '!=', 'dibatalkan')
