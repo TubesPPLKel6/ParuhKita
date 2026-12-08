@@ -8,6 +8,7 @@ use App\Models\Conversation;
 use App\Models\ConversationUserState;
 use App\Models\JobApplication;
 use App\Models\Message;
+use App\Models\ServiceOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -89,7 +90,65 @@ class MessageController extends Controller
                 return $item;
             });
 
-        return response()->json(['status' => true, 'data' => $conversations]);
+        $serviceConversations = collect();
+        if (($filter['filter'] ?? 'all') === 'all') {
+            $ordersWithoutThread = ServiceOrder::query()
+                ->where($user->role === 'mahasiswa' ? 'student_id' : 'merchant_id', $user->id)
+                ->whereDoesntHave('thread')
+                ->get();
+            foreach ($ordersWithoutThread as $order) {
+                $order->thread()->create();
+            }
+
+            $serviceConversations = ServiceOrder::query()
+                ->where($user->role === 'mahasiswa' ? 'student_id' : 'merchant_id', $user->id)
+                ->whereHas('thread')
+                ->with([
+                    'merchant:id,name',
+                    'merchant.merchantProfile:user_id,merchant_name',
+                    'student:id,name',
+                    'thread.latestMessage.sender:id,name',
+                ])
+                ->get()
+                ->map(function (ServiceOrder $order) use ($user) {
+                    $isMerchant = $user->role === 'merchant';
+                    $otherUser = $isMerchant ? $order->student : $order->merchant;
+                    $latestMessage = $order->thread?->latestMessage;
+                    $merchantName = $order->merchant?->merchantProfile?->merchant_name ?? $order->merchant?->name;
+
+                    return [
+                        'id' => 'service-order-' . $order->id,
+                        'conversation_type' => 'service_order',
+                        'service_order_id' => $order->id,
+                        'other_user' => ['id' => $otherUser?->id, 'name' => $otherUser?->name],
+                        'merchant_name' => $merchantName,
+                        'service_title' => $order->service_title,
+                        'order_status' => $order->status,
+                        'last_message' => $latestMessage ? [
+                            'body' => $latestMessage->body,
+                            'attachment_name' => $latestMessage->attachment_name,
+                            'sender_id' => $latestMessage->sender_id,
+                            'created_at' => $latestMessage->created_at,
+                        ] : null,
+                        'unread_count' => 0,
+                        'is_unread' => false,
+                        'is_archived' => false,
+                        'updated_at' => $latestMessage?->created_at ?? $order->updated_at,
+                    ];
+                })
+                ->filter(fn (array $item) => $query === '' || str_contains(
+                    mb_strtolower(implode(' ', [$item['other_user']['name'], $item['merchant_name'], $item['service_title']])),
+                    mb_strtolower($query),
+                ))
+                ->values();
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => $conversations->concat($serviceConversations)
+                ->sortByDesc(fn (array $item) => strtotime((string) $item['updated_at']))
+                ->values(),
+        ]);
     }
 
     public function show(Request $request, Conversation $conversation)

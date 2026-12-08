@@ -1,26 +1,50 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Bookmark, BookOpen, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X } from 'lucide-react';
+import { ArrowRight, Bell, Bookmark, BookOpen, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
+import BrandMark from '../BrandMark';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
 import RankPill from './RankPill';
-import api from '../../api/axios';
+import { getShared } from '../../api/axios';
 
-const NAV_ITEMS = [
-  { key: 'Cari lowongan', icon: Search, to: '/lowongan' },
-  { key: 'Lowongan tersimpan', icon: Bookmark, to: '/lowongan/tersimpan' },
-  { key: 'Notifikasi', icon: Bell, to: '/notifikasi' },
-  { key: 'Kesiapan karier', icon: GraduationCap, to: '/kesiapan-karier' },
-  { key: 'Materi edukasi', icon: BookOpen, to: '/materi-edukasi' },
-  { key: 'Lamaran saya', icon: ClipboardList, to: '/lamaran' },
-  { key: 'Riwayat kinerja', icon: Star, to: '/riwayat-kinerja' },
-  { key: 'Pesan', icon: MessageCircle, to: '/pesan' },
-  { key: 'Komunitas', icon: Users, to: '/komunitas' },
-  { key: 'Log Aktivitas', icon: History, to: '/log-aktivitas' },
-  { key: 'Lapor masalah', icon: ShieldAlert, to: '/lapor-masalah' },
-  { key: 'Logbook kerja', icon: NotebookPen, to: '/logbook-kerja' },
+const NAV_GROUPS = [
+  {
+    label: 'Peluang kerja',
+    items: [
+      { key: 'Cari lowongan', icon: Search, to: '/lowongan' },
+      { key: 'Lowongan tersimpan', icon: Bookmark, to: '/lowongan/tersimpan' },
+    ],
+  },
+  {
+    label: 'Karier & pembelajaran',
+    items: [
+      { key: 'Kesiapan karier', icon: GraduationCap, to: '/kesiapan-karier' },
+      { key: 'Materi edukasi', icon: BookOpen, to: '/materi-edukasi' },
+      { key: 'Riwayat kinerja', icon: Star, to: '/riwayat-kinerja' },
+      { key: 'Logbook kerja', icon: NotebookPen, to: '/logbook-kerja' },
+      { key: 'Penawaran jasa', icon: BriefcaseBusiness, to: '/student/service-offers' },
+    ],
+  },
+  {
+    label: 'Aktivitas & komunikasi',
+    items: [
+      { key: 'Notifikasi', icon: Bell, to: '/notifikasi' },
+      { key: 'Lamaran saya', icon: ClipboardList, to: '/lamaran' },
+      { key: 'Pesanan jasa', icon: ClipboardList, to: '/student/service-orders' },
+      { key: 'Pesan', icon: MessageCircle, to: '/pesan' },
+      { key: 'Komunitas', icon: Users, to: '/komunitas' },
+      { key: 'Log Aktivitas', icon: History, to: '/log-aktivitas' },
+    ],
+  },
+  {
+    label: 'Bantuan',
+    items: [
+      { key: 'Lapor masalah', icon: ShieldAlert, to: '/lapor-masalah' },
+    ],
+  },
 ];
+const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
 function initialsOf(name) {
   if (!name) return 'NA';
@@ -31,18 +55,6 @@ function initialsOf(name) {
     .map((part) => part[0])
     .join('')
     .toUpperCase();
-}
-
-function BrandMark({ className = 'h-8 w-8' }) {
-  return (
-    <span className={`flex items-center justify-center rounded-[10px] bg-pk-cyan ${className}`}>
-      <svg className="h-[55%] w-[55%]" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round">
-        <path d="M4.5 14.5c2.6 0 3.6-2.4 5.1-2.4 1.6 0 2.6 2.4 5.1 2.4 1.4 0 2.2-.7 2.8-1.4" />
-        <path d="M4.5 18c2.6 0 3.6-2.4 5.1-2.4 1.6 0 2.6 2.4 5.1 2.4 1.4 0 2.2-.7 2.8-1.4" opacity="0.75" />
-        <path d="M6 10.5c1.6-2.8 4-4.5 6-4.5s4.3 1.7 6 4.5" opacity="0.55" />
-      </svg>
-    </span>
-  );
 }
 
 function deadlineStage(job) {
@@ -71,11 +83,15 @@ export default function StudentShell({ active, children, searchValue = '', onSea
       return 0;
     }
   });
+  const updateSavedCount = React.useCallback(() => {
+    try {
+      setSavedCount(JSON.parse(localStorage.getItem('pk_bookmarked_jobs') || '[]').length);
+    } catch {
+      setSavedCount(0);
+    }
+  }, []);
   const [notificationCount, setNotificationCount] = React.useState(0);
   const [popupNotification, setPopupNotification] = React.useState(null);
-  const [headerSearch, setHeaderSearch] = React.useState(
-    searchValue || new URLSearchParams(location.search).get('q') || '',
-  );
   const [searchHistory, setSearchHistory] = React.useState(() => {
     try {
       const history = JSON.parse(localStorage.getItem('pk_search_history') || '[]');
@@ -84,7 +100,7 @@ export default function StudentShell({ active, children, searchValue = '', onSea
       return [];
     }
   });
-  const [showSearchHistory, setShowSearchHistory] = React.useState(false);
+  const [searchHistoryRouteKey, setSearchHistoryRouteKey] = React.useState(null);
   const firstName = user?.name ? user.name.split(' ')[0] : 'Mahasiswa';
   const activeItem = active
     || NAV_ITEMS.find((item) => location.pathname === item.to)?.key
@@ -97,33 +113,17 @@ export default function StudentShell({ active, children, searchValue = '', onSea
 
   const submitSearch = (event) => {
     event.preventDefault();
-    const query = headerSearch.trim();
+    const query = String(new FormData(event.currentTarget).get('search') || '').trim();
     if (query) {
       const nextHistory = [query, ...searchHistory.filter((item) => item.toLowerCase() !== query.toLowerCase())].slice(0, 8);
       setSearchHistory(nextHistory);
       localStorage.setItem('pk_search_history', JSON.stringify(nextHistory));
     }
-    setShowSearchHistory(false);
+    setSearchHistoryRouteKey(null);
     navigate(query ? `/lowongan?q=${encodeURIComponent(query)}` : '/lowongan');
   };
 
   React.useEffect(() => {
-    if (location.pathname !== '/lowongan') {
-      setHeaderSearch('');
-      setShowSearchHistory(false);
-    } else {
-      setHeaderSearch(new URLSearchParams(location.search).get('q') || '');
-    }
-  }, [location.pathname, location.search]);
-
-  React.useEffect(() => {
-    const updateSavedCount = () => {
-      try {
-        setSavedCount(JSON.parse(localStorage.getItem('pk_bookmarked_jobs') || '[]').length);
-      } catch {
-        setSavedCount(0);
-      }
-    };
     const loadNotifications = () => {
       let savedIds = [];
       try {
@@ -134,8 +134,8 @@ export default function StudentShell({ active, children, searchValue = '', onSea
       }
 
       Promise.all([
-        api.get('/v1/student/notifications', { params: { bookmark_ids: savedIds } }),
-        api.get('/v1/student/notifications/inbox'),
+        getShared('/v1/student/notifications', { params: { bookmark_ids: savedIds } }),
+        getShared('/v1/student/notifications/inbox'),
       ])
         .then(([{ data }, inboxResponse]) => {
           const notifications = (data.data || []).map((job) => {
@@ -156,7 +156,6 @@ export default function StudentShell({ active, children, searchValue = '', onSea
         })
         .catch(() => setNotificationCount(0));
     };
-    updateSavedCount();
     loadNotifications();
     window.addEventListener('pk-bookmarks-changed', updateSavedCount);
     window.addEventListener('pk-bookmarks-changed', loadNotifications);
@@ -166,7 +165,7 @@ export default function StudentShell({ active, children, searchValue = '', onSea
       window.removeEventListener('pk-bookmarks-changed', loadNotifications);
       window.removeEventListener('pk-notifications-changed', loadNotifications);
     };
-  }, []);
+  }, [updateSavedCount]);
 
   const dismissPopupNotification = () => {
     if (!popupNotification) return;
@@ -179,14 +178,32 @@ export default function StudentShell({ active, children, searchValue = '', onSea
     setPopupNotification(null);
   };
 
+  React.useEffect(() => {
+    if (!popupNotification) return undefined;
+    const timeoutId = window.setTimeout(() => setPopupNotification(null), 4000);
+    return () => window.clearTimeout(timeoutId);
+  }, [popupNotification]);
+
   return (
     <div className="flex min-h-screen flex-col bg-pk-canvas print:min-h-0 print:bg-white">
       <header className="sticky top-0 z-40 h-16 shrink-0 bg-pk-navy text-white shadow-sm print:hidden">
         <div className="flex h-full w-full items-center justify-start px-6">
-          <Link to="/lowongan" className="flex shrink-0 items-center gap-2.5">
-            <BrandMark />
-            <span className="text-[19px] font-extrabold tracking-tight">ParuhKita</span>
-          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            <Link to="/lowongan" className="flex items-center gap-2.5">
+              <BrandMark />
+              <span className={`${sidebarCollapsed ? 'lg:hidden' : ''} text-[19px] font-extrabold tracking-tight`}>ParuhKita</span>
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+              className="hidden h-8 w-8 place-items-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white lg:grid"
+            >
+              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </button>
+          </div>
 
           <div className="ml-auto flex items-center gap-3 sm:gap-4">
             <form onSubmit={submitSearch} className="relative hidden w-[232px] items-center gap-2 rounded-full border border-[#4C7FB8] bg-[#0B3C8A]/40 px-3.5 py-2 sm:flex">
@@ -194,17 +211,18 @@ export default function StudentShell({ active, children, searchValue = '', onSea
                 <Search className="h-3.5 w-3.5 shrink-0" />
               </button>
               <input
+                key={`${location.pathname}${location.search}`}
                 type="text"
-                value={headerSearch}
-                onFocus={() => setShowSearchHistory(searchHistory.length > 0)}
+                name="search"
+                defaultValue={searchValue || new URLSearchParams(location.search).get('q') || ''}
+                onFocus={() => setSearchHistoryRouteKey(searchHistory.length > 0 ? location.key : null)}
                 onChange={(event) => {
-                  setHeaderSearch(event.target.value);
                   onSearchChange?.(event.target.value);
                 }}
                 placeholder="Cari posisi atau nama usaha"
                 className="w-full bg-transparent text-[12px] text-white placeholder:text-white/60 focus:outline-none"
               />
-              {showSearchHistory && searchHistory.length > 0 && (
+              {location.pathname === '/lowongan' && searchHistoryRouteKey === location.key && searchHistory.length > 0 && (
                 <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-xl border border-pk-border bg-white text-pk-navy shadow-xl">
                   <div className="flex items-center justify-between border-b border-pk-border px-3 py-2">
                     <span className="text-[10px] font-bold text-pk-muted">Riwayat pencarian</span>
@@ -224,8 +242,7 @@ export default function StudentShell({ active, children, searchValue = '', onSea
                       key={item}
                       type="button"
                       onClick={() => {
-                        setHeaderSearch(item);
-                        setShowSearchHistory(false);
+                        setSearchHistoryRouteKey(null);
                         navigate(`/lowongan?q=${encodeURIComponent(item)}`);
                       }}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] hover:bg-pk-soft"
@@ -290,11 +307,11 @@ export default function StudentShell({ active, children, searchValue = '', onSea
             <button
               type="button"
               onClick={handleLogout}
-              className="hidden items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/85 transition hover:border-white/50 hover:text-white sm:flex"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-2 py-1.5 text-xs font-semibold text-white/85 transition hover:border-white/50 hover:text-white lg:hidden sm:px-3"
               title="Keluar dari akun"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Keluar</span>
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </div>
@@ -302,19 +319,6 @@ export default function StudentShell({ active, children, searchValue = '', onSea
 
       <div className="flex min-h-0 flex-1">
         <aside className={`hidden shrink-0 flex-col border-r border-pk-border bg-white transition-[width] duration-200 lg:flex print:hidden ${sidebarCollapsed ? 'w-[72px]' : 'w-[221px]'}`}>
-          <div className={`flex items-center border-b border-pk-border py-3 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-end px-3'}`}>
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
-              aria-expanded={!sidebarCollapsed}
-              title={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
-              className="grid h-8 w-8 place-items-center rounded-lg text-pk-muted transition hover:bg-pk-soft hover:text-pk-navy"
-            >
-              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            </button>
-          </div>
-
           {!sidebarCollapsed && (
             <div className="border-b border-pk-border px-5 py-5">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-pk-muted">Ruang Mahasiswa</p>
@@ -324,30 +328,38 @@ export default function StudentShell({ active, children, searchValue = '', onSea
             </div>
           )}
 
-          <nav aria-label="Navigasi mahasiswa" className={`space-y-1 py-4 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.key === activeItem;
-
-              return (
-                <Link
-                  key={item.key}
-                  to={item.to}
-                  aria-current={isActive ? 'page' : undefined}
-                  title={sidebarCollapsed ? item.key : undefined}
-                  className={`flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition ${
-                    sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3'
-                  } ${
-                    isActive
-                      ? 'bg-pk-primary text-white shadow-xs'
-                      : 'text-pk-muted hover:bg-pk-soft hover:text-pk-navy'
-                  }`}
-                >
-                  <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-pk-muted'}`} />
-                  {!sidebarCollapsed && <span>{item.key}{item.key === 'Lowongan tersimpan' && savedCount > 0 ? ` (${savedCount})` : ''}{item.key === 'Notifikasi' && notificationCount > 0 ? ` (${notificationCount})` : ''}</span>}
-                </Link>
-              );
-            })}
+          <nav aria-label="Navigasi mahasiswa" className={`min-h-0 flex-1 overflow-y-auto py-3 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label} className="mb-3 last:mb-0">
+                {!sidebarCollapsed && <p className="px-3 pb-1.5 pt-2 text-[9px] font-extrabold uppercase tracking-[0.12em] text-pk-muted">{group.label}</p>}
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = item.key === activeItem;
+                    const label = `${item.key}${item.key === 'Lowongan tersimpan' && savedCount > 0 ? ` (${savedCount})` : ''}${item.key === 'Notifikasi' && notificationCount > 0 ? ` (${notificationCount})` : ''}`;
+                    return (
+                      <Link
+                        key={item.key}
+                        to={item.to}
+                        aria-current={isActive ? 'page' : undefined}
+                        title={sidebarCollapsed ? label : undefined}
+                        aria-label={sidebarCollapsed ? label : undefined}
+                        className={`flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition ${
+                          sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                        } ${
+                          isActive
+                            ? 'bg-pk-primary text-white shadow-xs'
+                            : 'text-pk-muted hover:bg-pk-soft hover:text-pk-navy'
+                        }`}
+                      >
+                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-pk-muted'}`} />
+                        {!sidebarCollapsed && <span>{label}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
 
           {!sidebarCollapsed && (
@@ -368,6 +380,20 @@ export default function StudentShell({ active, children, searchValue = '', onSea
               </div>
             </div>
           )}
+          <div className={`border-t border-pk-border p-3 ${sidebarCollapsed ? 'px-2' : ''}`}>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Keluar dari akun"
+              title={sidebarCollapsed ? 'Keluar dari akun' : undefined}
+              className={`flex w-full items-center rounded-lg py-2.5 text-[13px] font-semibold text-pk-muted transition hover:bg-rose-50 hover:text-rose-700 ${
+                sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              }`}
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              {!sidebarCollapsed && <span>Keluar</span>}
+            </button>
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">

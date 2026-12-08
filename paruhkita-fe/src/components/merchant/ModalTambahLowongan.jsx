@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Briefcase, PlusCircle } from 'lucide-react';
 import api from '../../api/axios';
+import parseWageAmount from '../../utils/parseWageAmount';
 
 const WORK_DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const DAY_ALIASES = { Senin: 'Sen', Selasa: 'Sel', Rabu: 'Rab', Kamis: 'Kam', Jumat: 'Jum', Sabtu: 'Sab', Minggu: 'Min' };
@@ -20,6 +21,7 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [categoryError, setCategoryError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState(() => ({
     judul: job?.title || '',
@@ -29,7 +31,7 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
     hariKerja: schedule.hariKerja,
     jamMulai: schedule.jamMulai,
     jamSelesai: schedule.jamSelesai,
-    upah: job?.wage || 'Rp18.000 / jam',
+    upah: job?.wage ? parseWageAmount(job.wage) : '18000',
     kuota: job?.quota || '2 orang',
     deskripsi: job?.description || '',
     responsibilities: job?.responsibilities || '',
@@ -85,7 +87,7 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
     if (formData.jamMulai >= formData.jamSelesai) return alert('Jam selesai harus lebih akhir dari jam mulai.');
 
     setSaving(true);
-    setCategoryError('');
+    setSubmitError('');
     try {
       await onTambahLowongan({
         title: formData.judul.trim(),
@@ -94,7 +96,7 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
         subcategory: formData.subkategori || null,
         quota: formData.kuota.trim(),
         schedule: `${formData.hariKerja.join(', ')} · ${formData.jamMulai}–${formData.jamSelesai}`,
-        wage: formData.upah.trim(),
+        wage: Number(formData.upah),
         description: formData.deskripsi.trim() || null,
         responsibilities: formData.responsibilities.trim() || null,
         qualifications: formData.qualifications.trim() || null,
@@ -102,7 +104,7 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
       });
       onClose();
     } catch (error) {
-      setCategoryError(error.response?.data?.errors
+      setSubmitError(error.response?.data?.errors
         ? Object.values(error.response.data.errors)[0]?.[0]
         : error.response?.data?.message || (error.request ? 'Tidak dapat menyimpan lowongan.' : error.message));
     } finally {
@@ -253,14 +255,19 @@ export default function ModalTambahLowongan({ isOpen, onClose, onTambahLowongan,
           <div>
             <label className="block text-xs font-semibold text-[#03045E] mb-1">Estimasi Upah / Gaji *</label>
             <input
-              type="text"
+              type="number"
+              min="0"
+              step="1"
+              required
               name="upah"
-              placeholder="Rp18.000 / jam"
+              placeholder="250000"
               value={formData.upah}
               onChange={handleChange}
               className="w-full bg-[#F6F9FC] border border-[#D8E5EE] rounded-xl px-3.5 py-2.5 text-xs text-[#03045E] focus:outline-none focus:border-[#00B4D8]"
             />
+            <p className="mt-1 text-[10px] text-[#536B82]">Masukkan angka saja, misalnya 250000. Upah akan ditampilkan sebagai Rp. 250.000 per jam.</p>
           </div>
+          {submitError && <p role="alert" className="rounded-lg bg-rose-50 p-2.5 text-xs text-rose-700">{submitError}</p>}
 
           <div>
             <label className="block text-xs font-semibold text-[#03045E] mb-1">Deskripsi Tugas</label>

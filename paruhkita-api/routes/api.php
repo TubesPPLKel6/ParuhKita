@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\WorkLogbookController;
 use App\Http\Controllers\Api\TalentSearchController;
 use App\Http\Controllers\Api\CandidateShortlistController;
 use App\Http\Controllers\Api\WorkPerformanceController;
+use App\Http\Controllers\Api\ServiceMarketplaceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -111,6 +112,39 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::get('/student/notifications', [JobController::class, 'studentNotifications']);
     Route::get('/student/notifications/inbox', [NotificationController::class, 'index']);
     Route::patch('/student/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
+    Route::get('/merchant/notifications/inbox', [NotificationController::class, 'index']);
+    Route::patch('/merchant/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
+
+    // --- MARKETPLACE JASA MAHASISWA (PBI 21 & 28) ---
+    Route::get('/merchant/service-offers', [ServiceMarketplaceController::class, 'merchantOffers']);
+    Route::get('/merchant/service-offers/{serviceOffer}', [ServiceMarketplaceController::class, 'merchantOfferDetail']);
+    Route::get('/student/service-offers', [ServiceMarketplaceController::class, 'studentOffers']);
+    Route::get('/student/service-offers/{serviceOffer}', [ServiceMarketplaceController::class, 'studentOfferDetail']);
+    Route::post('/student/service-offers', [ServiceMarketplaceController::class, 'storeOffer']);
+    Route::put('/student/service-offers/{serviceOffer}', [ServiceMarketplaceController::class, 'updateOffer']);
+    Route::delete('/student/service-offers/{serviceOffer}', [ServiceMarketplaceController::class, 'disableOffer']);
+    Route::patch('/student/service-offers/{serviceOffer}/activate', [ServiceMarketplaceController::class, 'activateOffer']);
+    Route::delete('/student/service-offers/{serviceOffer}/permanent', [ServiceMarketplaceController::class, 'deleteOffer']);
+
+    Route::get('/merchant/service-orders', [ServiceMarketplaceController::class, 'merchantOrders']);
+    Route::post('/merchant/service-orders', [ServiceMarketplaceController::class, 'storeOrder']);
+    Route::get('/merchant/service-orders/{serviceOrder}', [ServiceMarketplaceController::class, 'merchantOrderDetail']);
+    Route::put('/merchant/service-orders/{serviceOrder}', [ServiceMarketplaceController::class, 'updateOrder']);
+    Route::delete('/merchant/service-orders/{serviceOrder}', [ServiceMarketplaceController::class, 'cancelOrder']);
+    Route::get('/student/service-orders', [ServiceMarketplaceController::class, 'studentOrders']);
+    Route::get('/student/service-orders/{serviceOrder}', [ServiceMarketplaceController::class, 'studentOrderDetail']);
+    Route::patch('/student/service-orders/{serviceOrder}/status', [ServiceMarketplaceController::class, 'updateOrderStatus']);
+    Route::get('/service-orders/{serviceOrder}/workspace', [ServiceMarketplaceController::class, 'workspace']);
+    Route::post('/service-orders/{serviceOrder}/messages', [ServiceMarketplaceController::class, 'sendWorkspaceMessage']);
+    Route::post('/student/service-orders/{serviceOrder}/deliveries', [ServiceMarketplaceController::class, 'submitDelivery']);
+    Route::post('/merchant/service-orders/{serviceOrder}/deliveries/{delivery}/revision', [ServiceMarketplaceController::class, 'requestRevision']);
+    Route::post('/merchant/service-orders/{serviceOrder}/deliveries/{delivery}/approve', [ServiceMarketplaceController::class, 'approveDelivery']);
+    Route::get('/service/wallet', [ServiceMarketplaceController::class, 'wallet']);
+    Route::post('/service/wallet/topup', [ServiceMarketplaceController::class, 'topUpWallet']);
+    Route::post('/service/wallet/topup/{topUp}/confirm', [ServiceMarketplaceController::class, 'confirmWalletTopUp']);
+    Route::post('/service/wallet/withdraw', [ServiceMarketplaceController::class, 'withdrawWallet']);
+    Route::get('/service/bank-account', [ServiceMarketplaceController::class, 'bankAccount']);
+    Route::put('/service/bank-account', [ServiceMarketplaceController::class, 'saveBankAccount']);
     Route::get('/job-posts/{jobPost}/merchant-reviews', [WorkplaceSurveyController::class, 'jobReviews']);
     Route::get('/merchants/{merchantProfile}/surveys', [WorkplaceSurveyController::class, 'merchantIndex']);
     Route::get('/jobs', [JobController::class, 'index']);

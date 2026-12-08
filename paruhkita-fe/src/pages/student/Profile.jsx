@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { BANK_OPTIONS } from '../../constants/bankOptions';
 import {
   User,
   Camera,
@@ -13,7 +14,6 @@ import {
   AlertCircle,
   GraduationCap,
   Globe,
-  Phone,
   BookOpen,
   FileText,
   Briefcase,
@@ -22,8 +22,9 @@ import {
   ExternalLink,
   Trash2,
   Trophy,
-  Download,
   LockKeyhole,
+  WalletCards,
+  Landmark,
 } from 'lucide-react';
 import RankPill from '../../components/student/RankPill';
 import BadgeVisual from '../../components/badges/BadgeVisual';
@@ -31,7 +32,6 @@ import BadgeVisual from '../../components/badges/BadgeVisual';
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 export default function Profile() {
-  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingAvailability, setSavingAvailability] = useState(false);
@@ -73,6 +73,19 @@ export default function Profile() {
     current_rank: null,
     badge_stats: { completed_part_times: 0, total_applications: 0 },
   });
+  const [walletData, setWalletData] = useState({
+    service_balance: 0,
+    part_time_balance: 0,
+    transactions: [],
+  });
+  const [bankAccount, setBankAccount] = useState({
+    bank_name: '',
+    account_number: '',
+    account_name: '',
+    account_type: 'savings',
+  });
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawSource, setWithdrawSource] = useState('service');
 
   // Pengalaman Kerja & Organisasi (untuk generate CV & Portofolio)
   const [experiences, setExperiences] = useState([]);
@@ -92,12 +105,6 @@ export default function Profile() {
     description: '',
     project_url: '',
   });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchProfile(controller.signal);
-    return () => controller.abort();
-  }, []);
 
   const fetchProfile = async (signal) => {
     try {
@@ -151,6 +158,22 @@ export default function Profile() {
         } catch (badgeError) {
           if (!signal?.aborted) console.error('Error fetching badges:', badgeError);
         }
+
+        try {
+          const [walletRes, bankRes] = await Promise.all([
+            api.get('/v1/service/wallet', { signal }),
+            api.get('/v1/service/bank-account', { signal }),
+          ]);
+          if (walletRes.data?.status) setWalletData(walletRes.data.data);
+          if (bankRes.data?.status) setBankAccount({
+            bank_name: bankRes.data.data?.bank_name || '',
+            account_number: bankRes.data.data?.account_number || '',
+            account_name: bankRes.data.data?.account_name || '',
+            account_type: bankRes.data.data?.account_type || 'savings',
+          });
+        } catch (walletError) {
+          if (!signal?.aborted) console.error('Error fetching wallet:', walletError);
+        }
       }
     } catch (err) {
       if (signal?.aborted || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
@@ -161,6 +184,12 @@ export default function Profile() {
       }
     }
   };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchProfile(controller.signal);
+    return () => controller.abort();
+  }, []);
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
@@ -335,9 +364,42 @@ export default function Profile() {
     }
   };
 
+  const handleSaveBank = async (event) => {
+    event.preventDefault();
+    try {
+      await api.put('/v1/service/bank-account', bankAccount);
+      setMessage({ text: 'Rekening pencairan berhasil disimpan.', type: 'success' });
+    } catch (err) {
+      setMessage({ text: err.response?.data?.message || 'Rekening gagal disimpan.', type: 'error' });
+    }
+  };
+
+  const handleWithdraw = async (event) => {
+    event.preventDefault();
+    try {
+      const { data } = await api.post('/v1/service/wallet/withdraw', {
+        amount: Number(withdrawAmount),
+        source: withdrawSource,
+      });
+      setMessage({ text: data.message || 'Permintaan penarikan berhasil dibuat.', type: 'success' });
+      setWithdrawAmount('');
+      const walletRes = await api.get('/v1/service/wallet');
+      if (walletRes.data?.status) setWalletData(walletRes.data.data);
+    } catch (err) {
+      const errors = err.response?.data?.errors;
+      setMessage({
+        text: errors ? Object.values(errors)[0]?.[0] : (err.response?.data?.message || 'Penarikan gagal.'),
+        type: 'error',
+      });
+    }
+  };
+
   const tierBadges = [...badgeData.earned_badges, ...badgeData.locked_badges]
     .filter((badge, index, list) => list.findIndex((item) => item.id === badge.id) === index)
     .sort((a, b) => (a.tier_level || 0) - (b.tier_level || 0));
+  const serviceIncomeTransactions = walletData.transactions
+    .filter((transaction) => transaction.source === 'service' && transaction.type === 'payment')
+    .slice(0, 5);
 
   if (loading) {
     return (
@@ -460,6 +522,98 @@ export default function Profile() {
           </div>
         </div>
       </div>
+
+      {/* ============================================================ */}
+      {/* DOMPET & REKENING MAHASISWA                                  */}
+      {/* ============================================================ */}
+      <section className="bg-white rounded-2xl border border-[#D8E5EE] p-6 sm:p-8 shadow-xs space-y-5">
+        <div>
+          <h2 className="text-base font-bold text-[#102C4D] flex items-center gap-2">
+            <WalletCards className="w-5 h-5 text-[#023E8A]" />
+            <span>Saldo &amp; Rekening ParuhKita</span>
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#536B82]">
+            Saldo pencairan dibedakan berdasarkan sumber pendapatan agar mudah dikelola.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#7E90A1]">Pendapatan Penawaran Jasa</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#023E8A]">
+              {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(walletData.service_balance || 0)}
+            </p>
+            <p className="mt-1 text-[11px] text-[#536B82]">Dari pembayaran jasa yang dikonfirmasi merchant.</p>
+          </div>
+          <div className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#7E90A1]">Pendapatan Kerja Part-Time</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#023E8A]">
+              {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(walletData.part_time_balance || 0)}
+            </p>
+            <p className="mt-1 text-[11px] text-[#536B82]">Dari pembayaran atau pencairan pekerjaan part-time.</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#D8E5EE] p-4">
+          <h3 className="text-sm font-bold text-[#102C4D]">Pendapatan dari pesanan jasa selesai</h3>
+          {serviceIncomeTransactions.length > 0 ? (
+            <div className="mt-3 divide-y divide-[#E6EEF4]">
+              {serviceIncomeTransactions.map((transaction) => (
+                <div key={transaction.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[#102C4D]">{transaction.description}</p>
+                    <p className="mt-1 text-[10px] text-[#7E90A1]">{transaction.created_at ? new Date(transaction.created_at).toLocaleDateString('id-ID') : ''}</p>
+                  </div>
+                  <p className="shrink-0 text-sm font-bold text-emerald-700">+{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(transaction.amount || 0)}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[#7E90A1]">Pendapatan jasa akan muncul di sini setelah merchant menyetujui hasil pekerjaan.</p>
+          )}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_.85fr]">
+          <form onSubmit={handleSaveBank} className="rounded-xl border border-[#D8E5EE] p-4 space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-[#102C4D]">
+              <Landmark className="h-4 w-4 text-[#023E8A]" /> Rekening Pencairan
+            </h3>
+            <p className="text-xs text-[#536B82]">Lengkapi rekening tujuan pencairan saldo. Data ini hanya dapat dilihat dan diperbarui oleh akun mahasiswa ini.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-[#536B82]">Nama bank
+                <select value={bankAccount.bank_name} onChange={(event) => setBankAccount((current) => ({ ...current, bank_name: event.target.value }))} required className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]">
+                  <option value="" disabled>Pilih nama bank</option>
+                  {BANK_OPTIONS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Jenis rekening
+                <select value={bankAccount.account_type || 'savings'} onChange={(event) => setBankAccount((current) => ({ ...current, account_type: event.target.value }))} required className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]">
+                  <option value="savings">Tabungan</option>
+                  <option value="current">Giro</option>
+                  <option value="other">Lainnya</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Nomor rekening
+                <input type="text" inputMode="numeric" value={bankAccount.account_number} onChange={(event) => setBankAccount((current) => ({ ...current, account_number: event.target.value }))} required maxLength={50} placeholder="Masukkan nomor rekening" className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]" />
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Nama pemilik rekening
+                <input value={bankAccount.account_name} onChange={(event) => setBankAccount((current) => ({ ...current, account_name: event.target.value }))} required maxLength={150} placeholder="Sesuai nama di rekening" className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]" />
+              </label>
+            </div>
+            <button className="rounded-xl bg-[#023E8A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#03045E]">Simpan rekening</button>
+          </form>
+
+          <form onSubmit={handleWithdraw} className="rounded-xl border border-[#D8E5EE] p-4 space-y-3">
+            <h3 className="text-sm font-bold text-[#102C4D]">Tarik Saldo</h3>
+            <select value={withdrawSource} onChange={(event) => setWithdrawSource(event.target.value)} className="w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-xs">
+              <option value="service">Pendapatan penawaran jasa</option>
+              <option value="part_time">Pendapatan kerja part-time</option>
+            </select>
+            <input type="number" min="10000" value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} required placeholder="Jumlah penarikan" className="w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-xs" />
+            <button className="w-full rounded-xl bg-[#023E8A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#03045E]">Tarik ke rekening</button>
+          </form>
+        </div>
+      </section>
 
       {/* ============================================================ */}
       {/* TINGKATAN & BADGE AKUN (TUB-180)                              */}

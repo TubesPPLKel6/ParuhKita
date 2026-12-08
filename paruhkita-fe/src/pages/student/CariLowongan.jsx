@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import api from '../../api/axios';
+import api, { getShared } from '../../api/axios';
 import { 
   Calendar, 
   Clock, 
@@ -12,6 +12,17 @@ import {
 } from 'lucide-react';
 
 export default function CariLowongan() {
+  const readCachedJobs = () => {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem('pk_active_jobs_cache') || 'null');
+      if (!cached || Date.now() - cached.savedAt > 30000) return null;
+      return Array.isArray(cached.jobs) ? cached.jobs : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const initialCachedJobs = readCachedJobs();
   const [bookmarked, setBookmarked] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pk_bookmarked_jobs') || '[]').map(Number);
@@ -20,19 +31,25 @@ export default function CariLowongan() {
     }
   });
   const [filterJadwal, setFilterJadwal] = useState(true);
-  const [jobs, setJobs] = useState([]);
+  const [jobs, setJobs] = useState(initialCachedJobs || []);
   const [surveySummaries, setSurveySummaries] = useState({});
   const [surveySummaryError, setSurveySummaryError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCachedJobs);
   const [errorMessage, setErrorMessage] = useState('');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
-    api.get('/v1/jobs')
+    getShared('/v1/jobs')
       .then(({ data }) => {
-        if (active) setJobs(data.data || []);
+        if (!active) return;
+        const nextJobs = data.data || [];
+        setJobs(nextJobs);
+        sessionStorage.setItem('pk_active_jobs_cache', JSON.stringify({
+          savedAt: Date.now(),
+          jobs: nextJobs,
+        }));
       })
       .catch((error) => {
         if (active) setErrorMessage(error.response?.data?.message || (error.request ? 'Tidak dapat memuat lowongan. Coba lagi.' : error.message));
@@ -48,7 +65,7 @@ export default function CariLowongan() {
     if (merchantIds.length === 0) return undefined;
 
     let active = true;
-    api.get('/v1/student/workplace-survey-reviews', { params: { merchant_ids: merchantIds } })
+    getShared('/v1/student/workplace-survey-reviews', { params: { merchant_ids: merchantIds } })
       .then(({ data }) => {
         if (active) {
           setSurveySummaries(Object.fromEntries((data.data || []).map((summary) => [String(summary.id), summary])));

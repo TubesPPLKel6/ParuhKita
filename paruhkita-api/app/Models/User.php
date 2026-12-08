@@ -89,6 +89,21 @@ class User extends Authenticatable
         return $this->hasMany(Notification::class);
     }
 
+    public function serviceOffers()
+    {
+        return $this->hasMany(ServiceOffer::class, 'student_id');
+    }
+
+    public function serviceOrdersAsStudent()
+    {
+        return $this->hasMany(ServiceOrder::class, 'student_id');
+    }
+
+    public function serviceOrdersAsMerchant()
+    {
+        return $this->hasMany(ServiceOrder::class, 'merchant_id');
+    }
+
     public function badges()
     {
         return $this->belongsToMany(Badge::class, 'user_badges')
