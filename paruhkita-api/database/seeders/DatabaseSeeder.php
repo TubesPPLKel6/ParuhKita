@@ -179,33 +179,8 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        foreach ([
-            [
-                'title' => 'Barista Paruh Waktu',
-                'category' => 'Food & Beverage',
-                'subcategory' => 'Barista',
-                'schedule' => 'Senin, Rabu, Jumat · 16.00–20.00',
-                'location' => 'Jl. Kaliurang, Yogyakarta',
-                'wage' => 'Rp25.000/jam',
-                'quota' => 2,
-                'description' => 'Menyiapkan minuman, melayani pelanggan, dan menjaga kebersihan area kerja.',
-            ],
-            [
-                'title' => 'Pramusaji Akhir Pekan',
-                'category' => 'Food & Beverage',
-                'subcategory' => 'Pramusaji',
-                'schedule' => 'Sabtu-Minggu · 08.00–13.00',
-                'location' => 'Jl. Kaliurang, Yogyakarta',
-                'wage' => 'Rp23.000/jam',
-                'quota' => 2,
-                'description' => 'Membantu pelayanan pelanggan dan menyiapkan area makan.',
-            ],
-        ] as $jobData) {
-            $merchantProfile->jobPosts()->firstOrCreate(
-                ['title' => $jobData['title']],
-                $jobData + ['status' => 'active']
-            );
-        }
+        $this->call(MarketplaceDemoSeeder::class);
+        $this->call(ServiceMarketplaceDemoSeeder::class);
 
         // Akun admin untuk testing
         User::firstOrCreate(

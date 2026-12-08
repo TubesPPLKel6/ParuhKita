@@ -9,6 +9,24 @@ const api = axios.create({
   },
 });
 
+const inFlightGetRequests = new Map();
+
+export function getShared(url, config = {}) {
+  const key = JSON.stringify([
+    url,
+    config.params || null,
+    sessionStorage.getItem('pk_token'),
+  ]);
+  const existingRequest = inFlightGetRequests.get(key);
+  if (existingRequest) return existingRequest;
+
+  const request = api.get(url, config).finally(() => {
+    inFlightGetRequests.delete(key);
+  });
+  inFlightGetRequests.set(key, request);
+  return request;
+}
+
 // Interceptor: Tambahkan Bearer token ke setiap request jika ada
 api.interceptors.request.use((config) => {
   const token = sessionStorage.getItem('pk_token');

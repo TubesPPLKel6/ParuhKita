@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Mail, Lock, ArrowRight, UserCheck, Store, AlertCircle } from 'lucide-react';
+import BrandMark from '../../components/BrandMark';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -78,12 +79,7 @@ export default function Login() {
     <div className="min-h-screen flex flex-col bg-[#F6F9FC]">
       <header className="bg-[#03045E] text-white px-6 py-4 flex justify-between items-center shadow-sm">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#00B4D8] flex items-center justify-center text-white shadow-xs">
-            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z" opacity="0.25"/>
-              <circle cx="16.5" cy="14.5" r="3.2" fill="#FBB02D"/>
-            </svg>
-          </div>
+          <BrandMark />
           <span className="font-extrabold text-lg tracking-tight">ParuhKita</span>
         </Link>
         <div className="flex items-center gap-3">
