@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/axios';
 import MerchantShell from '../../components/merchant/MerchantShell';
+import parseWageAmount from '../../utils/parseWageAmount';
 
 const EMPTY_FORM = {
   title: '',
@@ -59,7 +60,7 @@ function formFromJob(job) {
     location: job?.location || job?.merchant_profile?.address || '',
     category: job?.category || '',
     subcategory: job?.subcategory || '',
-    wage: job?.wage || '',
+    wage: job?.wage ? parseWageAmount(job.wage) : '',
     quota: job?.quota || '',
     application_deadline: job?.application_deadline?.slice(0, 10) || '',
     description: job?.description || '',
@@ -171,6 +172,7 @@ export default function MerchantJobs() {
       const payload = {
         ...form,
         quota: Number(form.quota),
+        wage: Number(form.wage),
         schedule: `${form.workDays.join(', ')} · ${form.startTime}–${form.endTime}`,
         subcategory: form.subcategory || null,
         application_deadline: form.application_deadline || null,
@@ -328,7 +330,10 @@ export default function MerchantJobs() {
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field label="Jumlah posisi" name="quota" type="number" min="1" value={form.quota} onChange={handleChange} required placeholder="2" />
-                <Field label="Upah per jam" name="wage" value={form.wage} onChange={handleChange} required placeholder="Rp25.000/jam" />
+                <div>
+                  <Field label="Upah per jam" name="wage" type="number" min="0" step="1" value={form.wage} onChange={handleChange} required placeholder="250000" />
+                  <p className="mt-1 text-[10px] text-pk-muted">Masukkan angka saja, misalnya 250000. Ditampilkan sebagai Rp. 250.000 per jam.</p>
+                </div>
               </div>
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold text-pk-navy">Hari kerja *</span>

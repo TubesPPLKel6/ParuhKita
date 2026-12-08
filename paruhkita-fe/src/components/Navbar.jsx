@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Bell, Search, LogOut } from 'lucide-react';
+import BrandMark from './BrandMark';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -33,12 +34,7 @@ export default function Navbar() {
           {/* Logo & Navigation Tabs */}
           <div className="flex items-center gap-8">
             <Link to="/lowongan" className="flex items-center gap-2.5 shrink-0 group">
-              <div className="w-8 h-8 rounded-full bg-[#00B4D8] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-                <svg className="w-4 h-4 fill-current text-white" viewBox="0 0 24 24">
-                  <path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/>
-                  <path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z" opacity="0.8"/>
-                </svg>
-              </div>
+              <BrandMark className="h-8 w-8 transition-transform group-hover:scale-105" />
               <span className="font-bold text-lg text-white tracking-tight">ParuhKita</span>
             </Link>
 
