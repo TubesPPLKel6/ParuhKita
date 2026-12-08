@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
 
 const AuthContext = createContext();
@@ -23,12 +23,10 @@ function readStoredUser() {
 export const AuthProvider = ({ children }) => {
   const initialToken = readStoredToken();
   const initialUser = readStoredUser();
-
-  // Gunakan data user yang tersimpan agar reload pada route terproteksi tidak
-  // tertahan selamanya di layar "Memuat data..." ketika /auth/me lambat.
   const [user, setUser] = useState(initialUser);
   const [token, setToken] = useState(initialToken);
   const [loading, setLoading] = useState(Boolean(initialToken) && !initialUser);
+  const skipAuthRefresh = useRef(false);
 
   const logout = useCallback(async () => {
     const currentToken = sessionStorage.getItem('pk_token') || token;
@@ -55,6 +53,10 @@ export const AuthProvider = ({ children }) => {
       return undefined;
     }
 
+    if (skipAuthRefresh.current) {
+      skipAuthRefresh.current = false;
+      return undefined;
+    }
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), AUTH_ME_TIMEOUT_MS);
@@ -101,6 +103,7 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.setItem('pk_token', receivedToken);
     sessionStorage.setItem('pk_user', JSON.stringify(receivedUser));
     sessionStorage.removeItem('pk_dismissed_notifications');
+    skipAuthRefresh.current = true;
     setToken(receivedToken);
     setUser(receivedUser);
     setLoading(false);

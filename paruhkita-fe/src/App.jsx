@@ -1,70 +1,71 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
-import StudentShell from './components/student/StudentShell';
 
+const ProtectedRoute = lazy(() => import('./components/ProtectedRoute'));
+const StudentShell = lazy(() => import('./components/student/StudentShell'));
+const AdminLayout = lazy(() => import('./components/AdminLayout'));
 
-// Pages Mahasiswa 
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import KesiapanKarier from './pages/student/KesiapanKarier';
-import MateriEdukasi from './pages/student/MateriEdukasi';
-import MateriEdukasiDetail from './pages/student/MateriEdukasiDetail';
-import CariLowongan from './pages/student/CariLowongan';
-import DetailLowongan from './pages/student/DetailLowongan';
-import LamarLowongan from './pages/student/LamarLowongan';
-import Komunitas from './pages/student/Komunitas';
-import CommunityDetail from './pages/student/CommunityDetail';
-import SurveiKelayakan from './pages/student/SurveiKelayakan';
-import LamaranSaya from './pages/student/LamaranSaya';
-import DetailStatusLamaran from './pages/student/DetailStatusLamaran';
-import DetailLamaranAnda from './pages/DetailLamaranAnda';
-import DokumenMasukan from './pages/DokumenMasukan';
-import Dashboard from './pages/student/Dashboard';
-import Profile from './pages/student/Profile';
-import CvList from './pages/student/CvList';
-import PortfolioList from './pages/student/PortfolioList';
-import SavedJobs from './pages/student/SavedJobs';
-import Notifikasi from './pages/student/Notifikasi';
-import LaporMasalah from './pages/student/LaporMasalah';
-import LogbookKerja from './pages/student/LogbookKerja';
-import StudentActivityLog from './pages/student/StudentActivityLog';
-import Messages from './pages/Messages';
-
-
-// Pages Merchant 
-import MerchantDashboard from './pages/merchant/MerchantDashboard';
-import MerchantJobs from './pages/merchant/MerchantJobs';
-import MerchantJadwal from './pages/MerchantJadwal';
-import MerchantFeedback from './pages/MerchantFeedback';
-import MerchantFeedbackSuccess from './pages/MerchantFeedbackSuccess';
-import MerchantCandidates from './pages/MerchantCandidates';
-import KelolaPelamarLowongan from './pages/merchant/KelolaPelamarLowongan';
-import DetailPelamar from './pages/merchant/DetailPelamar';
-import DashboardSurveiMerchant from './pages/merchant/DashboardSurveiMerchant';
-import MerchantProfile from './pages/merchant/MerchantProfile';
-import MerchantSettings from './pages/merchant/MerchantSettings';
-import MerchantActivityLog from './pages/merchant/MerchantActivityLog';
-import MerchantLogbooks from './pages/merchant/MerchantLogbooks';
-import MerchantQuickReplyTemplates from './pages/merchant/MerchantQuickReplyTemplates';
-import MerchantTalentSearch from './pages/merchant/MerchantTalentSearch';
-import MerchantTalentDetail from './pages/merchant/MerchantTalentDetail';
-import MerchantShortlists from './pages/merchant/MerchantShortlists';
-import MerchantWorkHistory from './pages/merchant/MerchantWorkHistory';
-import RiwayatKinerja from './pages/student/RiwayatKinerja';
-import AdminMerchantVerifications from './pages/admin/AdminMerchantVerifications';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AdminVerifications from './pages/admin/AdminVerifications';
-import PublicMerchantProfile from './pages/shared/PublicMerchantProfile';
-import AdminReferenceData from './pages/admin/AdminReferenceData';
-import AdminBadges from './pages/admin/AdminBadges';
-import AdminCampusForm from './pages/admin/AdminCampusForm';
-import AdminMasterForm from './pages/admin/AdminMasterForm';
-import AdminUsers from './pages/admin/AdminUsers';
-import AdminLayout from './components/AdminLayout';
-import AdminPengaduan from './pages/admin/AdminPengaduan';
-import AdminActivityLog from './pages/admin/AdminActivityLog';
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const KesiapanKarier = lazy(() => import('./pages/student/KesiapanKarier'));
+const MateriEdukasi = lazy(() => import('./pages/student/MateriEdukasi'));
+const MateriEdukasiDetail = lazy(() => import('./pages/student/MateriEdukasiDetail'));
+const CariLowongan = lazy(() => import('./pages/student/CariLowongan'));
+const DetailLowongan = lazy(() => import('./pages/student/DetailLowongan'));
+const LamarLowongan = lazy(() => import('./pages/student/LamarLowongan'));
+const Komunitas = lazy(() => import('./pages/student/Komunitas'));
+const CommunityDetail = lazy(() => import('./pages/student/CommunityDetail'));
+const SurveiKelayakan = lazy(() => import('./pages/student/SurveiKelayakan'));
+const LamaranSaya = lazy(() => import('./pages/student/LamaranSaya'));
+const DetailStatusLamaran = lazy(() => import('./pages/student/DetailStatusLamaran'));
+const DetailLamaranAnda = lazy(() => import('./pages/DetailLamaranAnda'));
+const DokumenMasukan = lazy(() => import('./pages/DokumenMasukan'));
+const Dashboard = lazy(() => import('./pages/student/Dashboard'));
+const Profile = lazy(() => import('./pages/student/Profile'));
+const CvList = lazy(() => import('./pages/student/CvList'));
+const PortfolioList = lazy(() => import('./pages/student/PortfolioList'));
+const SavedJobs = lazy(() => import('./pages/student/SavedJobs'));
+const Notifikasi = lazy(() => import('./pages/student/Notifikasi'));
+const LaporMasalah = lazy(() => import('./pages/student/LaporMasalah'));
+const LogbookKerja = lazy(() => import('./pages/student/LogbookKerja'));
+const StudentActivityLog = lazy(() => import('./pages/student/StudentActivityLog'));
+const StudentServiceOffers = lazy(() => import('./pages/student/StudentServiceOffers'));
+const StudentServiceOrders = lazy(() => import('./pages/student/StudentServiceOrders'));
+const Messages = lazy(() => import('./pages/Messages'));
+const MerchantDashboard = lazy(() => import('./pages/merchant/MerchantDashboard'));
+const MerchantServiceCatalog = lazy(() => import('./pages/merchant/MerchantServiceCatalog'));
+const MerchantServiceDetail = lazy(() => import('./pages/merchant/MerchantServiceDetail'));
+const MerchantServiceOrders = lazy(() => import('./pages/merchant/MerchantServiceOrders'));
+const MerchantJobs = lazy(() => import('./pages/merchant/MerchantJobs'));
+const MerchantJadwal = lazy(() => import('./pages/MerchantJadwal'));
+const MerchantFeedback = lazy(() => import('./pages/MerchantFeedback'));
+const MerchantFeedbackSuccess = lazy(() => import('./pages/MerchantFeedbackSuccess'));
+const MerchantCandidates = lazy(() => import('./pages/MerchantCandidates'));
+const KelolaPelamarLowongan = lazy(() => import('./pages/merchant/KelolaPelamarLowongan'));
+const DetailPelamar = lazy(() => import('./pages/merchant/DetailPelamar'));
+const DashboardSurveiMerchant = lazy(() => import('./pages/merchant/DashboardSurveiMerchant'));
+const MerchantProfile = lazy(() => import('./pages/merchant/MerchantProfile'));
+const MerchantSettings = lazy(() => import('./pages/merchant/MerchantSettings'));
+const MerchantActivityLog = lazy(() => import('./pages/merchant/MerchantActivityLog'));
+const MerchantLogbooks = lazy(() => import('./pages/merchant/MerchantLogbooks'));
+const MerchantQuickReplyTemplates = lazy(() => import('./pages/merchant/MerchantQuickReplyTemplates'));
+const MerchantTalentSearch = lazy(() => import('./pages/merchant/MerchantTalentSearch'));
+const MerchantTalentDetail = lazy(() => import('./pages/merchant/MerchantTalentDetail'));
+const MerchantShortlists = lazy(() => import('./pages/merchant/MerchantShortlists'));
+const MerchantWorkHistory = lazy(() => import('./pages/merchant/MerchantWorkHistory'));
+const RiwayatKinerja = lazy(() => import('./pages/student/RiwayatKinerja'));
+const AdminMerchantVerifications = lazy(() => import('./pages/admin/AdminMerchantVerifications'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminVerifications = lazy(() => import('./pages/admin/AdminVerifications'));
+const PublicMerchantProfile = lazy(() => import('./pages/shared/PublicMerchantProfile'));
+const AdminReferenceData = lazy(() => import('./pages/admin/AdminReferenceData'));
+const AdminBadges = lazy(() => import('./pages/admin/AdminBadges'));
+const AdminCampusForm = lazy(() => import('./pages/admin/AdminCampusForm'));
+const AdminMasterForm = lazy(() => import('./pages/admin/AdminMasterForm'));
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
+const AdminPengaduan = lazy(() => import('./pages/admin/AdminPengaduan'));
+const AdminActivityLog = lazy(() => import('./pages/admin/AdminActivityLog'));
 
 // Layout Standar Mahasiswa //
 function AppLayout({ children }) {
@@ -82,6 +83,14 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F6F9FC]" role="status" aria-live="polite">
+            <div className="flex flex-col items-center gap-3">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#00B4D8] border-t-transparent"></div>
+              <p className="text-sm font-medium text-[#536B82]">Memuat halaman...</p>
+            </div>
+          </div>
+        }>
         <Routes>
           {/* ================= PUBLIC ROUTES ================= */}
           <Route path="/login" element={<Login />} />
@@ -121,6 +130,30 @@ export default function App() {
                 <MerchantLayout>
                   <MerchantJobs />
                 </MerchantLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/services"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantServiceCatalog />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/services/:serviceOfferId"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantServiceDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/merchant/service-orders"
+            element={
+              <ProtectedRoute allowedRoles={['merchant']}>
+                <MerchantServiceOrders />
               </ProtectedRoute>
             }
           />
@@ -511,6 +544,22 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/student/service-offers"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout><StudentServiceOffers /></AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/service-orders"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa']}>
+                <AppLayout><StudentServiceOrders /></AppLayout>
+              </ProtectedRoute>
+            }
+          />
 
 
           <Route
@@ -598,6 +647,7 @@ export default function App() {
           {/* Fallback Route */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

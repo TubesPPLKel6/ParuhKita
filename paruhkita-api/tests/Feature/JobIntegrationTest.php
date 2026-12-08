@@ -42,20 +42,46 @@ class JobIntegrationTest extends TestCase
             'status' => 'active',
         ]);
 
+        $jobData = [
+            'title' => 'Barista Paruh Waktu',
+            'category' => 'Food & Beverage',
+            'subcategory' => null,
+            'schedule' => 'Senin-Jumat sore',
+            'location' => 'Yogyakarta',
+            'wage' => 25000,
+            'quota' => 2,
+            'description' => 'Melayani pelanggan.',
+        ];
+        $invalidJobData = [...$jobData, 'wage' => -25000];
+        $this->actingAs($merchant, 'sanctum')
+            ->postJson('/api/v1/merchant/jobs', $invalidJobData)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.wage.0', 'Nominal upah tidak boleh negatif.');
+        $this->assertDatabaseCount('job_posts', 0);
+
         $job = $this->actingAs($merchant, 'sanctum')
-            ->postJson('/api/v1/merchant/jobs', [
-                'title' => 'Barista Paruh Waktu',
-                'category' => 'Food & Beverage',
-                'subcategory' => null,
-                'schedule' => 'Senin-Jumat sore',
-                'location' => 'Yogyakarta',
-                'wage' => 'Rp25.000/jam',
-                'quota' => 2,
-                'description' => 'Melayani pelanggan.',
-            ])
+            ->postJson('/api/v1/merchant/jobs', $jobData)
             ->assertCreated()
             ->assertJsonPath('data.title', 'Barista Paruh Waktu')
+            ->assertJsonPath('data.wage', 'Rp. 25.000 per jam')
             ->json('data');
+
+        $invalidUpdateData = [...$jobData, 'title' => 'Barista Sore', 'wage' => -5000];
+        $this->actingAs($merchant, 'sanctum')
+            ->putJson("/api/v1/merchant/jobs/{$job['id']}", $invalidUpdateData)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['wage']);
+        $this->assertDatabaseHas('job_posts', [
+            'id' => $job['id'],
+            'title' => 'Barista Paruh Waktu',
+            'wage' => 'Rp. 25.000 per jam',
+        ]);
+
+        $zeroWageData = [...$jobData, 'wage' => 0];
+        $this->actingAs($merchant, 'sanctum')
+            ->putJson("/api/v1/merchant/jobs/{$job['id']}", $zeroWageData)
+            ->assertOk()
+            ->assertJsonPath('data.wage', 'Rp. 0 per jam');
 
         $this->putJson("/api/v1/merchant/jobs/{$job['id']}", [
             'title' => 'Barista Sore',
@@ -63,7 +89,7 @@ class JobIntegrationTest extends TestCase
             'subcategory' => null,
             'schedule' => 'Senin-Jumat sore',
             'location' => 'Yogyakarta',
-            'wage' => 'Rp26.000/jam',
+            'wage' => 26000,
             'quota' => 2,
             'description' => 'Melayani pelanggan.',
         ])->assertOk()
@@ -143,7 +169,7 @@ class JobIntegrationTest extends TestCase
                 'category' => 'Retail',
                 'schedule' => 'Sore',
                 'location' => 'Yogyakarta',
-                'wage' => 'Rp20.000/jam',
+                'wage' => 20000,
                 'quota' => 1,
             ])
             ->assertForbidden();
@@ -164,7 +190,7 @@ class JobIntegrationTest extends TestCase
             'title' => 'Kasir',
             'category' => $category->name,
             'schedule' => 'Sore',
-            'wage' => 'Rp20.000/jam',
+            'wage' => 20000,
             'location' => 'Yogyakarta',
             'quota' => 1,
         ]);

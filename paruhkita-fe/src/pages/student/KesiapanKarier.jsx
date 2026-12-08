@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../api/axios';
+import api, { getShared } from '../../api/axios';
 import {
   CheckCircle2,
   Circle,
@@ -33,23 +33,39 @@ export default function KesiapanKarier() {
   const [verificationMessage, setVerificationMessage] = useState('');
 
   useEffect(() => {
+    let active = true;
+
     const loadData = async () => {
       try {
-        const [profRes, cvRes, eduRes] = await Promise.all([
-          api.get('/v1/profile'),
-          api.get('/v1/cv'),
-          api.get('/v1/education-materials').catch(() => null),
+        const [profRes, cvRes] = await Promise.all([
+          getShared('/v1/profile'),
+          getShared('/v1/cv'),
         ]);
+        if (!active) return;
         if (profRes.data.status) setProfileData(profRes.data.data);
         if (cvRes.data.status) setCvList(cvRes.data.data);
-        if (eduRes?.data?.status) setEduStats(eduRes.data.meta?.stats || null);
       } catch (err) {
         console.error('Error fetching data:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
+
+    const loadEducationStats = async () => {
+      try {
+        const eduRes = await getShared('/v1/education-materials');
+        if (active && eduRes.data.status) setEduStats(eduRes.data.meta?.stats || null);
+      } catch (err) {
+        console.error('Error fetching education material stats:', err);
+      }
+    };
+
     loadData();
+    loadEducationStats();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {

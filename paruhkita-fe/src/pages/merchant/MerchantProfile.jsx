@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import MerchantShell from '../../components/merchant/MerchantShell';
+import { BANK_OPTIONS } from '../../constants/bankOptions';
 import { 
   Building, 
   Upload, 
   Phone, 
   CheckCircle2, 
   Bell,
-  LogOut
+  LogOut,
+  Landmark
 } from 'lucide-react';
 
 export default function MerchantProfile() {
@@ -49,6 +51,22 @@ export default function MerchantProfile() {
     category: 'dining',
     description: ''
   });
+  const [wallet, setWallet] = useState({ balance: 0, held_balance: 0 });
+  const [topUpAmount, setTopUpAmount] = useState('');
+  const [pendingTopUps, setPendingTopUps] = useState([]);
+  const [confirmingTopUp, setConfirmingTopUp] = useState(null);
+  const [topUpError, setTopUpError] = useState('');
+  const [topUpNotice, setTopUpNotice] = useState('');
+  const [bankAccount, setBankAccount] = useState({
+    bank_name: '',
+    account_number: '',
+    account_name: '',
+    account_type: 'savings',
+  });
+  const [hasSavedBankAccount, setHasSavedBankAccount] = useState(false);
+  const [savingBankAccount, setSavingBankAccount] = useState(false);
+  const [bankAccountError, setBankAccountError] = useState('');
+  const [bankAccountNotice, setBankAccountNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -72,6 +90,23 @@ export default function MerchantProfile() {
           ...facility,
           clientId: `saved-${facility.id}`
         })));
+        api.get('/v1/service/bank-account')
+          .then(({ data }) => {
+            if (!active) return;
+            if (data.data) {
+              setBankAccount(data.data);
+              setHasSavedBankAccount(Boolean(data.data.account_type));
+            }
+          })
+          .catch((error) => {
+            if (active) setBankAccountError(error.response?.data?.message || 'Rekening merchant gagal dimuat.');
+          });
+        api.get('/v1/service/wallet')
+          .then(({ data }) => {
+            setWallet(data.data);
+            setPendingTopUps(data.data.pending_topups || []);
+          })
+          .catch(() => {});
       })
       .catch((error) => {
         if (active && error.response?.status !== 404) {
@@ -211,6 +246,63 @@ export default function MerchantProfile() {
     setProfileNotice('');
   };
 
+  const handleTopUp = async (event) => {
+    event.preventDefault();
+    setTopUpError('');
+    setTopUpNotice('');
+    try {
+      const { data } = await api.post('/v1/service/wallet/topup', { amount: Number(topUpAmount) });
+      setTopUpNotice(data.message);
+      setTopUpAmount('');
+      const walletRes = await api.get('/v1/service/wallet');
+      setWallet(walletRes.data.data);
+      setPendingTopUps(walletRes.data.data.pending_topups || []);
+    } catch (error) {
+      setTopUpError(error.response?.data?.errors ? Object.values(error.response.data.errors)[0]?.[0] : (error.response?.data?.message || 'Top up gagal.'));
+    }
+  };
+
+  const handleSaveBankAccount = async (event) => {
+    event.preventDefault();
+    setSavingBankAccount(true);
+    setBankAccountError('');
+    setBankAccountNotice('');
+    try {
+      const { data } = await api.put('/v1/service/bank-account', bankAccount);
+      setBankAccount(data.data);
+      setHasSavedBankAccount(true);
+      setBankAccountNotice(data.message);
+    } catch (error) {
+      setBankAccountError(error.response?.data?.errors ? Object.values(error.response.data.errors)[0]?.[0] : (error.response?.data?.message || 'Rekening merchant gagal disimpan.'));
+    } finally {
+      setSavingBankAccount(false);
+    }
+  };
+
+  const updateBankAccount = (field, value) => {
+    setBankAccount((current) => ({ ...current, [field]: value }));
+    setHasSavedBankAccount(false);
+    setBankAccountError('');
+    setBankAccountNotice('');
+  };
+
+  const handleConfirmTopUp = async (topUp) => {
+    setConfirmingTopUp(topUp.id);
+    setTopUpError('');
+    setTopUpNotice('');
+    try {
+      const { data } = await api.post(`/v1/service/wallet/topup/${topUp.id}/confirm`);
+      setTopUpNotice(data.message);
+      const walletRes = await api.get('/v1/service/wallet');
+      setWallet(walletRes.data.data);
+      setPendingTopUps(walletRes.data.data.pending_topups || []);
+    } catch (error) {
+      setTopUpError(error.response?.data?.errors ? Object.values(error.response.data.errors)[0]?.[0] : (error.response?.data?.message || 'Konfirmasi pembayaran gagal.'));
+    } finally {
+      setConfirmingTopUp(null);
+    }
+  };
+
   return (
     <MerchantShell active="Profil" merchant={user?.merchant_profile}>
     <div className="min-h-screen flex flex-col bg-[#F6F9FC] merchant-legacy-layout">
@@ -337,6 +429,72 @@ export default function MerchantProfile() {
 
         {/* Form Profil Usaha Merchant */}
         <div className="flex-1 p-6 lg:p-8 space-y-6 overflow-y-auto merchant-legacy-content">
+          <section className="max-w-5xl mx-auto rounded-2xl border border-[#D8E5EE] bg-white p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 font-bold text-[#03045E]"><Landmark className="h-4 w-4 text-[#023E8A]" />Rekening Merchant</h2>
+            <p className="mt-1 text-xs text-[#536B82]">Isi rekening yang digunakan sebagai data pembayaran Virtual Account simulasi. Data hanya dapat dilihat dan diperbarui oleh akun merchant ini.</p>
+            {bankAccountError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{bankAccountError}</p>}
+            {bankAccountNotice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{bankAccountNotice}</p>}
+            <form onSubmit={handleSaveBankAccount} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-[#536B82]">Nama bank
+                <select value={bankAccount.bank_name} onChange={(event) => updateBankAccount('bank_name', event.target.value)} required className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]">
+                  <option value="" disabled>Pilih nama bank</option>
+                  {BANK_OPTIONS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Jenis rekening
+                <select value={bankAccount.account_type || 'savings'} onChange={(event) => updateBankAccount('account_type', event.target.value)} required className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]">
+                  <option value="savings">Tabungan</option>
+                  <option value="current">Giro</option>
+                  <option value="other">Lainnya</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Nomor rekening
+                <input type="text" inputMode="numeric" value={bankAccount.account_number} onChange={(event) => updateBankAccount('account_number', event.target.value)} required maxLength={50} placeholder="Masukkan nomor rekening" className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]" />
+              </label>
+              <label className="text-xs font-semibold text-[#536B82]">Nama pemilik rekening
+                <input value={bankAccount.account_name} onChange={(event) => updateBankAccount('account_name', event.target.value)} required maxLength={150} placeholder="Sesuai nama di rekening" className="mt-1 w-full rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] px-3 py-2.5 text-sm outline-none focus:border-[#00B4D8]" />
+              </label>
+              <div className="sm:col-span-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#536B82]">{hasSavedBankAccount ? 'Rekening tersimpan. Perubahan harus disimpan sebelum membuat top up.' : 'Simpan data rekening terlebih dahulu sebelum membuat top up.'}</p>
+                <button disabled={savingBankAccount} className="rounded-xl bg-[#023E8A] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+                  {savingBankAccount ? 'Menyimpan...' : 'Simpan rekening'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="max-w-5xl mx-auto rounded-2xl border border-[#D8E5EE] bg-white p-5 shadow-sm">
+            {topUpError && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{topUpError}</p>}
+            {topUpNotice && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{topUpNotice}</p>}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-[#536B82]">Saldo ParuhKita</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#023E8A]">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(wallet.balance || 0)}</p>
+                <p className="mt-1 text-xs text-[#536B82]">Ditangguhkan: {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(wallet.held_balance || 0)}</p>
+              </div>
+              <form onSubmit={handleTopUp} className="flex w-full gap-2 sm:w-auto">
+                <input type="number" min="10000" required value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} placeholder="Jumlah top up" className="min-w-0 flex-1 rounded-xl border border-[#D8E5EE] px-3 py-2.5 text-xs outline-none focus:border-[#00B4D8] sm:w-44" />
+                <button disabled={!hasSavedBankAccount} className="shrink-0 rounded-xl bg-[#023E8A] px-4 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Top up</button>
+              </form>
+            </div>
+            <p className="mt-3 text-xs text-[#536B82]">Top up menggunakan Virtual Account simulasi. Saldo tidak bertambah sampai pembayaran dikonfirmasi.</p>
+            {pendingTopUps.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {pendingTopUps.map((topUp) => (
+                  <div key={topUp.id} className="flex flex-col gap-3 rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="text-sm">
+                      <p className="font-bold text-[#03045E]">Virtual Account {topUp.bank_name ? `simulasi via ${topUp.bank_name}` : 'ParuhKita'}: {topUp.virtual_account}</p>
+                      <p className="mt-1 text-xs text-[#536B82]">Referensi {topUp.reference} · {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(topUp.amount)}</p>
+                      <p className="mt-1 text-xs text-amber-700">Menunggu pembayaran (simulasi)</p>
+                    </div>
+                    <button type="button" disabled={confirmingTopUp === topUp.id} onClick={() => handleConfirmTopUp(topUp)} className="shrink-0 rounded-xl bg-[#00A884] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60">
+                      {confirmingTopUp === topUp.id ? 'Memproses...' : 'Simulasikan sudah dibayar'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
           <form onSubmit={handleSimpanProfil} className="max-w-5xl mx-auto space-y-6">
             
             <div>

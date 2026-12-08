@@ -412,6 +412,13 @@ class JobController extends Controller
 
     private function validatedJobData(Request $request): array
     {
+        $wage = $request->input('wage');
+        if (is_numeric($wage) && (float) $wage < 0) {
+            throw ValidationException::withMessages([
+                'wage' => 'Nominal upah tidak boleh negatif.',
+            ]);
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'category' => [
@@ -422,7 +429,7 @@ class JobController extends Controller
             'subcategory' => 'nullable|string|max:255',
             'schedule' => 'required|string|max:255',
             'location' => 'required|string|max:255',
-            'wage' => 'required|string|max:100',
+            'wage' => 'required|integer|min:0',
             'quota' => 'required|integer|min:1',
             'description' => 'nullable|string|max:5000',
             'responsibilities' => 'nullable|string|max:5000',
@@ -434,6 +441,7 @@ class JobController extends Controller
             ],
         ]);
         $this->validateSubcategory($validated['category'], $validated['subcategory'] ?? null);
+        $validated['wage'] = 'Rp. ' . number_format((int) $validated['wage'], 0, ',', '.') . ' per jam';
 
         return $validated;
     }

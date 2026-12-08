@@ -37,7 +37,7 @@ function formatListTime(value) {
 }
 
 function shortMessage(message) {
-  if (!message) return 'Mulai percakapan terkait lamaran ini.';
+  if (!message) return 'Mulai percakapan.';
   return message.body || message.attachment_name || 'Lampiran';
 }
 
@@ -58,6 +58,7 @@ function MessagesContent({ isMerchant }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedApplicationId = searchParams.get('applicationId');
+  const requestedServiceOrderId = searchParams.get('serviceOrderId');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [conversations, setConversations] = useState([]);
@@ -66,7 +67,7 @@ function MessagesContent({ isMerchant }) {
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
-  const [loadingRoom, setLoadingRoom] = useState(false);
+  const [loadingRoom, setLoadingRoom] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -95,6 +96,10 @@ function MessagesContent({ isMerchant }) {
           const requestedConversation = items.find((item) => String(item.application_id) === requestedApplicationId);
           if (requestedConversation) return requestedConversation.id;
         }
+        if (requestedServiceOrderId) {
+          const requestedConversation = items.find((item) => String(item.service_order_id) === requestedServiceOrderId);
+          if (requestedConversation) return requestedConversation.id;
+        }
         if (current && items.some((item) => item.id === current)) return current;
         return items[0]?.id ?? null;
       });
@@ -104,7 +109,7 @@ function MessagesContent({ isMerchant }) {
     } finally {
       setLoadingList(false);
     }
-  }, [filter, requestedApplicationId]);
+  }, [filter, requestedApplicationId, requestedServiceOrderId]);
 
   useEffect(() => {
     refreshList();
@@ -165,35 +170,59 @@ function MessagesContent({ isMerchant }) {
     });
   };
 
+  const selectedServiceOrderId = selectedConversation?.conversation_type === 'service_order'
+    ? selectedConversation.service_order_id
+    : null;
+
   useEffect(() => {
     if (!selectedId) {
       setMessages([]);
       return;
     }
     let active = true;
-    setLoadingRoom(true);
-    api.get(`/v1/messages/${selectedId}`)
-      .then((response) => {
-        if (active) {
-          const room = response.data.data;
-          setMessages(room.messages || []);
+    let refreshInterval;
+    const loadRoom = async (initialLoad = false) => {
+      try {
+        const response = await api.get(selectedServiceOrderId
+          ? `/v1/service-orders/${selectedServiceOrderId}/workspace`
+          : `/v1/messages/${selectedId}`);
+        if (!active) return;
+        const room = response.data.data;
+        setMessages(room.messages || []);
+        if (selectedServiceOrderId) {
+          const lastMessage = room.messages?.[room.messages.length - 1];
+          if (lastMessage) {
+            setConversations((current) => current.map((conversation) =>
+              conversation.id === selectedId
+                ? { ...conversation, last_message: lastMessage, updated_at: lastMessage.created_at }
+                : conversation,
+            ));
+          }
+        } else {
           setConversations((current) => current.map((conversation) =>
             conversation.id === selectedId ? room.conversation : conversation,
           ));
-          setError('');
         }
-      })
-      .catch((requestError) => {
+        setError('');
+      } catch (requestError) {
         if (active) setError(requestError.response?.data?.message || 'Gagal memuat isi percakapan.');
-      })
-      .finally(() => {
-        if (active) setLoadingRoom(false);
-      });
-    return () => { active = false; };
-  }, [selectedId, refreshList]);
+      } finally {
+        if (initialLoad && active) setLoadingRoom(false);
+      }
+    };
+
+    loadRoom(true);
+    if (selectedServiceOrderId) {
+      refreshInterval = window.setInterval(() => loadRoom(), 5000);
+    }
+    return () => {
+      active = false;
+      window.clearInterval(refreshInterval);
+    };
+  }, [selectedId, refreshList, selectedServiceOrderId]);
 
   useEffect(() => {
-    if (!selectedId || !token) {
+    if (!selectedId || !token || selectedServiceOrderId) {
       setRealtimeConnected(false);
       return undefined;
     }
@@ -237,7 +266,7 @@ function MessagesContent({ isMerchant }) {
       echo.leave(channelName);
       setRealtimeConnected(false);
     };
-  }, [selectedId, token, user?.id]);
+  }, [selectedId, selectedServiceOrderId, token, user?.id]);
 
   useEffect(() => {
     const container = messagesContainerRef.current;
@@ -249,7 +278,7 @@ function MessagesContent({ isMerchant }) {
     const query = search.trim().toLocaleLowerCase('id');
     if (!query) return conversations;
     return conversations.filter((item) =>
-      `${item.other_user.name} ${item.merchant_name} ${item.job_title}`.toLocaleLowerCase('id').includes(query),
+      `${item.other_user.name} ${item.merchant_name} ${item.job_title || ''} ${item.service_title || ''}`.toLocaleLowerCase('id').includes(query),
     );
   }, [conversations, search]);
 
@@ -292,7 +321,9 @@ function MessagesContent({ isMerchant }) {
 
     setSending(true);
     try {
-      const response = await api.post(`/v1/messages/${selectedId}/messages`, formData);
+      const response = await api.post(selectedServiceOrderId
+        ? `/v1/service-orders/${selectedServiceOrderId}/messages`
+        : `/v1/messages/${selectedId}/messages`, formData);
       const sentMessage = response.data.data;
       setMessages((current) => current.some((message) => message.id === sentMessage.id)
         ? current
@@ -338,14 +369,14 @@ function MessagesContent({ isMerchant }) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px]">
+    <div className="w-full max-w-none">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium text-pk-muted">Pesan / {filter === 'archived' ? 'Arsip Percakapan' : 'Pesan & Komunikasi'}</p>
           <h1 className="mt-1 text-[25px] font-extrabold leading-tight tracking-tight text-pk-navy">
             {filter === 'archived' ? 'Arsip Percakapan' : isMerchant ? 'Pesan & Rekrutmen' : 'Pesan & Komunikasi'}
           </h1>
-          <p className="mt-1 text-[12px] text-pk-muted">Lanjutkan percakapan terkait proses lamaran dan pekerjaan secara langsung.</p>
+          <p className="mt-1 text-[12px] text-pk-muted">Lanjutkan percakapan terkait lamaran, pekerjaan, dan pesanan jasa.</p>
         </div>
         <div className="flex items-center gap-2.5">
           {isMerchant && (
@@ -371,7 +402,7 @@ function MessagesContent({ isMerchant }) {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nama pengguna, usaha, atau posisi..."
+              placeholder="Cari nama pengguna, usaha, posisi, atau jasa..."
               aria-label="Cari percakapan"
               className="h-10 w-full rounded-lg border border-pk-border bg-pk-canvas pl-9 pr-3 text-[12px] outline-none focus:border-pk-cyan"
             />
@@ -395,7 +426,7 @@ function MessagesContent({ isMerchant }) {
 
       {error && <p role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[12px] text-rose-700">{error}</p>}
 
-      <div className="grid h-[calc(100vh-260px)] min-h-[480px] max-h-[820px] overflow-hidden rounded-xl border border-pk-border bg-white lg:grid-cols-[minmax(270px,34%)_1fr]">
+      <div className="grid h-[calc(100vh-220px)] min-h-[500px] overflow-hidden rounded-xl border border-pk-border bg-white lg:grid-cols-[minmax(270px,32%)_1fr]">
         <section className={`min-h-0 min-w-0 overflow-y-auto border-r border-pk-border ${selectedId ? 'hidden lg:block' : ''}`} aria-label="Daftar percakapan">
           <div className="border-b border-pk-border px-4 py-3">
             <h2 className="text-[13px] font-bold text-pk-navy">Percakapan <span className="ml-1 rounded bg-pk-soft px-1.5 py-0.5 text-[10px] text-pk-muted">{visibleConversations.length}</span></h2>
@@ -406,11 +437,14 @@ function MessagesContent({ isMerchant }) {
             <div className="px-5 py-12 text-center">
               <MessageCircle className="mx-auto h-8 w-8 text-pk-hint" />
               <p className="mt-3 text-[12px] font-semibold text-pk-navy">Belum ada percakapan</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-pk-muted">Percakapan akan muncul di sini saat Anda memiliki lamaran yang terhubung.</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-pk-muted">Percakapan akan muncul di sini saat Anda memiliki lamaran atau pesanan jasa.</p>
             </div>
           ) : visibleConversations.map((conversation) => (
             <article key={conversation.id} className={`group relative border-b border-pk-border/70 transition ${selectedId === conversation.id ? 'bg-[#E4F3FF]' : 'hover:bg-pk-canvas'}`}>
-              <button type="button" onClick={() => setSelectedId(conversation.id)} className="flex w-full gap-3 px-4 py-3.5 pr-14 text-left">
+              <button type="button" onClick={() => {
+                if (selectedId !== conversation.id) setLoadingRoom(true);
+                setSelectedId(conversation.id);
+              }} className="flex w-full gap-3 px-4 py-3.5 pr-14 text-left">
                 <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pk-soft text-[11px] font-bold text-pk-primary">
                   {initialsOf(conversation.other_user.name)}
                   {conversation.is_unread && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-orange-500" />}
@@ -420,15 +454,19 @@ function MessagesContent({ isMerchant }) {
                     <span className={`truncate text-[12px] ${conversation.is_unread ? 'font-bold text-pk-navy' : 'font-semibold text-pk-body'}`}>{conversation.other_user.name}</span>
                     <span className="shrink-0 text-[9px] text-pk-hint">{formatListTime(conversation.last_message?.created_at || conversation.updated_at)}</span>
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] font-semibold text-pk-primary">{conversation.job_title} · {conversation.merchant_name}</span>
+                  <span className="mt-0.5 block truncate text-[10px] font-semibold text-pk-primary">
+                    {conversation.conversation_type === 'service_order'
+                      ? `Pesanan jasa #${conversation.service_order_id} · ${conversation.service_title}`
+                      : `${conversation.job_title} · ${conversation.merchant_name}`}
+                  </span>
                   <span className="mt-1 block truncate text-[10px] text-pk-muted">{shortMessage(conversation.last_message)}</span>
                 </span>
                 {conversation.unread_count > 0 && <span className="absolute bottom-3 right-4 flex h-4 min-w-4 items-center justify-center rounded-full bg-pk-primary px-1 text-[9px] font-bold text-white">{conversation.unread_count}</span>}
               </button>
-              <button type="button" onClick={() => setMenuId(menuId === conversation.id ? null : conversation.id)} aria-label="Kelola percakapan" className="absolute right-2 top-7 rounded p-1 text-pk-muted opacity-0 hover:bg-white group-hover:opacity-100 focus:opacity-100">
+              {conversation.conversation_type !== 'service_order' && <button type="button" onClick={() => setMenuId(menuId === conversation.id ? null : conversation.id)} aria-label="Kelola percakapan" className="absolute right-2 top-7 rounded p-1 text-pk-muted opacity-0 hover:bg-white group-hover:opacity-100 focus:opacity-100">
                 <MoreHorizontal className="h-4 w-4" />
-              </button>
-              {menuId === conversation.id && (
+              </button>}
+              {conversation.conversation_type !== 'service_order' && menuId === conversation.id && (
                 <div className="absolute right-2 top-14 z-10 w-48 rounded-lg border border-pk-border bg-white p-1 shadow-lg">
                   <button type="button" onClick={() => manageConversation(conversation, 'unread')} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[11px] hover:bg-pk-soft"><MessageCircle className="h-3.5 w-3.5" />Tandai belum dibaca</button>
                   <button type="button" onClick={() => manageConversation(conversation, conversation.is_archived ? 'unarchive' : 'archive')} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[11px] hover:bg-pk-soft">{conversation.is_archived ? <Undo2 className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}{conversation.is_archived ? 'Kembalikan ke inbox' : 'Arsipkan percakapan'}</button>
@@ -447,16 +485,22 @@ function MessagesContent({ isMerchant }) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pk-soft text-[11px] font-bold text-pk-primary">{initialsOf(selectedConversation.other_user.name)}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12px] font-bold text-pk-navy">{selectedConversation.other_user.name}</p>
-                  <p className="truncate text-[10px] text-pk-muted">{selectedConversation.job_title} · {selectedConversation.merchant_name}</p>
+                  <p className="truncate text-[10px] text-pk-muted">
+                    {selectedServiceOrderId
+                      ? `Pesanan jasa #${selectedServiceOrderId} · ${selectedConversation.service_title}`
+                      : `${selectedConversation.job_title} · ${selectedConversation.merchant_name}`}
+                  </p>
                 </div>
                 <span className={`shrink-0 text-[9px] font-semibold ${realtimeConnected ? 'text-emerald-600' : 'text-pk-hint'}`}>
-                  {realtimeConnected ? 'Live' : 'Menghubungkan'}
+                  {selectedServiceOrderId ? 'Pesanan jasa' : realtimeConnected ? 'Live' : 'Menghubungkan'}
                 </span>
-                <button type="button" onClick={() => manageConversation(selectedConversation, selectedConversation.is_archived ? 'unarchive' : 'archive')} title={selectedConversation.is_archived ? 'Kembalikan ke inbox' : 'Arsipkan percakapan'} className="rounded-lg border border-pk-border p-2 text-pk-muted hover:bg-pk-soft"><Archive className="h-4 w-4" /></button>
+                {!selectedServiceOrderId && <button type="button" onClick={() => manageConversation(selectedConversation, selectedConversation.is_archived ? 'unarchive' : 'archive')} title={selectedConversation.is_archived ? 'Kembalikan ke inbox' : 'Arsipkan percakapan'} className="rounded-lg border border-pk-border p-2 text-pk-muted hover:bg-pk-soft"><Archive className="h-4 w-4" /></button>}
               </header>
 
               <div className="shrink-0 border-b border-pk-border bg-pk-canvas/70 px-4 py-2 text-[10px] text-pk-muted">
-                Percakapan terkait lamaran <span className="font-semibold text-pk-body">#{selectedConversation.application_id}</span> untuk posisi <span className="font-semibold text-pk-body">{selectedConversation.job_title}</span>
+                {selectedServiceOrderId
+                  ? <>Percakapan pesanan jasa <span className="font-semibold text-pk-body">#{selectedServiceOrderId}</span> · <span className="font-semibold text-pk-body">{selectedConversation.service_title}</span></>
+                  : <>Percakapan terkait lamaran <span className="font-semibold text-pk-body">#{selectedConversation.application_id}</span> untuk posisi <span className="font-semibold text-pk-body">{selectedConversation.job_title}</span></>}
               </div>
 
               <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#F8FAFC] px-4 py-5 sm:px-6">
@@ -464,7 +508,9 @@ function MessagesContent({ isMerchant }) {
                   <div className="flex h-full min-h-48 flex-col items-center justify-center text-center">
                     <MessageCircle className="h-8 w-8 text-pk-hint" />
                     <p className="mt-3 text-[12px] font-semibold text-pk-navy">Mulai percakapan</p>
-                    <p className="mt-1 text-[11px] text-pk-muted">Kirim pesan terkait lamaran pekerjaan ini.</p>
+                    <p className="mt-1 text-[11px] text-pk-muted">
+                      {selectedServiceOrderId ? 'Diskusikan kebutuhan dan progres pesanan jasa ini.' : 'Kirim pesan terkait lamaran pekerjaan ini.'}
+                    </p>
                   </div>
                 ) : messages.map((message) => {
                   const mine = message.sender_id === user?.id;
@@ -490,7 +536,7 @@ function MessagesContent({ isMerchant }) {
               </div>
 
               <form onSubmit={sendMessage} className="shrink-0 border-t border-pk-border bg-white p-3 sm:p-4">
-                {isMerchant && (
+                {isMerchant && !selectedServiceOrderId && (
                   <div ref={templatePopoverRef} className="relative mb-2.5 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
