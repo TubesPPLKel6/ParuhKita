@@ -7,6 +7,7 @@ use App\Models\JobPost;
 use App\Models\MerchantNotification;
 use App\Models\MerchantProfile;
 use App\Models\RecruitmentReport;
+use App\Models\RecruitmentReportLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -44,6 +45,7 @@ class ReportController extends Controller
             ->with([
                 'jobPost:id,title',
                 'merchantProfile:id,merchant_name',
+                'logs.admin:id,name',
             ])
             ->latest()
             ->get();
@@ -93,7 +95,7 @@ class ReportController extends Controller
         return response()->json([
             'status' => true,
             'message' => 'Laporan masalah berhasil dikirim dan akan segera ditinjau oleh tim platform.',
-            'data' => $report->load(['jobPost:id,title', 'merchantProfile:id,merchant_name']),
+            'data' => $report->load(['jobPost:id,title', 'merchantProfile:id,merchant_name', 'logs.admin:id,name']),
         ], 201);
     }
 
@@ -134,7 +136,7 @@ class ReportController extends Controller
         return response()->json([
             'status' => true,
             'message' => 'Laporan pengaduan berhasil diperbarui.',
-            'data' => $recruitmentReport->fresh()->load(['jobPost:id,title', 'merchantProfile:id,merchant_name']),
+            'data' => $recruitmentReport->fresh()->load(['jobPost:id,title', 'merchantProfile:id,merchant_name', 'logs.admin:id,name']),
         ]);
     }
 
@@ -164,6 +166,7 @@ class ReportController extends Controller
             'reporter:id,name,email',
             'jobPost:id,title',
             'merchantProfile:id,merchant_name',
+            'logs.admin:id,name',
         ])
             ->latest()
             ->get();
@@ -172,6 +175,17 @@ class ReportController extends Controller
             'status' => true,
             'data' => $reports,
         ]);
+    }
+
+    public function adminDownloadEvidence(Request $request, RecruitmentReport $recruitmentReport)
+    {
+        abort_unless($request->user()->role === 'admin', 403, 'Akses hanya untuk admin.');
+        abort_unless($recruitmentReport->evidence_path && Storage::disk('local')->exists($recruitmentReport->evidence_path), 404, 'File bukti pengaduan tidak ditemukan.');
+
+        return response()->download(
+            Storage::disk('local')->path($recruitmentReport->evidence_path),
+            $recruitmentReport->evidence_name ?: basename($recruitmentReport->evidence_path)
+        );
     }
 
     public function adminFollowUp(Request $request, RecruitmentReport $recruitmentReport)
@@ -185,15 +199,25 @@ class ReportController extends Controller
             'merchant_message' => 'nullable|string|max:1000',
         ]);
 
+        $shouldNotifyMerchant = !empty($validated['notify_merchant']);
+
         $recruitmentReport->update([
             'status' => $validated['status'],
             'admin_note' => $validated['admin_note'],
         ]);
 
+        RecruitmentReportLog::create([
+            'recruitment_report_id' => $recruitmentReport->id,
+            'admin_id' => $request->user()->id,
+            'status' => $validated['status'],
+            'action_summary' => $validated['admin_note'],
+            'notified_merchant' => $shouldNotifyMerchant,
+        ]);
+
         $merchantProfileId = $recruitmentReport->merchant_profile_id
             ?: $recruitmentReport->jobPost?->merchant_profile_id;
 
-        if (!empty($validated['notify_merchant']) && $merchantProfileId) {
+        if ($shouldNotifyMerchant && $merchantProfileId) {
             MerchantNotification::create([
                 'merchant_profile_id' => $merchantProfileId,
                 'recruitment_report_id' => $recruitmentReport->id,
@@ -204,11 +228,12 @@ class ReportController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Tindak lanjut laporan berhasil disimpan.',
+            'message' => 'Hasil penanganan laporan berhasil didokumentasikan.',
             'data' => $recruitmentReport->fresh()->load([
                 'reporter:id,name,email',
                 'jobPost:id,title',
                 'merchantProfile:id,merchant_name',
+                'logs.admin:id,name',
             ]),
         ]);
     }
@@ -242,4 +267,5 @@ class ReportController extends Controller
             'message' => 'Notifikasi ditandai sudah dibaca.',
         ]);
     }
+
 }
