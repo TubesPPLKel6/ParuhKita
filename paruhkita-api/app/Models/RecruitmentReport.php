@@ -34,4 +34,11 @@ class RecruitmentReport extends Model
     {
         return $this->belongsTo(MerchantProfile::class);
     }
+
+        public function logs()
+    {
+        return $this->hasMany(RecruitmentReportLog::class)->latest();
+    }
+
+
 }

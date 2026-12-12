@@ -388,11 +388,28 @@ export default function LaporMasalah() {
                     <p className="text-[11px] text-[#536B82] line-clamp-2">{rep.description}</p>
 
                     {rep.admin_note && (
-                      <div className="rounded-lg bg-white border border-[#D8E5EE] p-2 text-[11px] text-[#03045E]">
-                        <span className="font-bold text-[#023E8A]">Tindak Lanjut Admin: </span>
-                        {rep.admin_note}
+                      <div className="rounded-lg bg-white border border-[#D8E5EE] p-2.5 text-[11px] text-[#03045E] space-y-1.5">
+                        <div>
+                          <span className="font-bold text-[#023E8A]">Hasil Penanganan Admin: </span>
+                          {rep.admin_note}
+                        </div>
+                        {rep.logs && rep.logs.length > 0 && (
+                          <div className="pt-1.5 border-t border-[#D8E5EE] space-y-1">
+                            <p className="text-[10px] font-bold text-[#536B82]">
+                              Riwayat Dokumentasi ({rep.logs.length}):
+                            </p>
+                            {rep.logs.map((log) => (
+                              <div key={log.id} className="text-[10px] text-[#536B82]">
+                                • <span className="font-semibold text-[#03045E]">{log.action_summary}</span>{' '}
+                                ({new Date(log.created_at).toLocaleDateString('id-ID')})
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
+
+
 
                     {canModify && (
                       <div className="pt-2 border-t border-[#D8E5EE] flex items-center gap-2">

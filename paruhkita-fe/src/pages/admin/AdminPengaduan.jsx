@@ -6,6 +6,9 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Download,
+  FileCheck2,
+  History,
   Send,
   User,
 } from 'lucide-react';
@@ -34,6 +37,7 @@ export default function AdminPengaduan() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloadingEvidence, setDownloadingEvidence] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -70,6 +74,35 @@ export default function AdminPengaduan() {
     return () => { active = false; };
   }, []);
 
+  const handleDownloadEvidence = async () => {
+    if (!selectedReport) return;
+    setErrorMessage('');
+    setDownloadingEvidence(true);
+    try {
+      const response = await api.get(
+        `/v1/admin/reports/${selectedReport.id}/evidence`,
+        { responseType: 'blob' }
+      );
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute(
+        'download',
+        selectedReport.evidence_name || `bukti_laporan_${selectedReport.id}`
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      setErrorMessage(
+        error.response?.data?.message || 'Gagal mengunduh berkas bukti pengaduan.'
+      );
+    } finally {
+      setDownloadingEvidence(false);
+    }
+  };
+
   const handleFollowUpSubmit = async (e) => {
     e.preventDefault();
     if (!selectedReport) return;
@@ -77,7 +110,7 @@ export default function AdminPengaduan() {
     setSuccessMessage('');
 
     if (adminNote.trim().length < 5) {
-      setErrorMessage('Catatan tindak lanjut admin minimal 5 karakter.');
+      setErrorMessage('Catatan hasil penanganan minimal 5 karakter.');
       return;
     }
 
@@ -89,22 +122,23 @@ export default function AdminPengaduan() {
         notify_merchant: notifyMerchant,
         merchant_message: merchantMessage.trim() || adminNote.trim(),
       });
-      setSuccessMessage(data.message || 'Tindak lanjut berhasil disimpan.');
+      setSuccessMessage(data.message || 'Hasil penanganan laporan berhasil didokumentasikan.');
       const updated = data.data;
       setReports((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setSelectedReport(updated);
     } catch (error) {
-      setErrorMessage(error.response?.data?.message || 'Gagal menyimpan tindak lanjut.');
+      setErrorMessage(error.response?.data?.message || 'Gagal menyimpan hasil penanganan.');
     } finally {
       setSaving(false);
     }
   };
-  return (
+
+    return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#03045E]">Pengaduan &amp; Laporan Mahasiswa</h1>
+        <h1 className="text-2xl font-extrabold text-[#03045E]">Pengaduan &amp; Dokumentasi Penanganan</h1>
         <p className="text-xs text-[#536B82] mt-1">
-          Tinjau laporan pelanggaran proses rekrutmen maupun pekerjaan, lalu kirimkan notifikasi tindak lanjut ke Merchant terkait.
+          Periksa bukti lampiran pengaduan mahasiswa, catat hasil investigasi secara terdokumentasi, dan kirim notifikasi tindak lanjut ke Merchant.
         </p>
       </div>
 
@@ -166,13 +200,13 @@ export default function AdminPengaduan() {
           )}
         </section>
 
-        {/* Panel Detail & Tindak Lanjut Admin */}
+        {/* Panel Detail, Pemeriksaan Bukti, & Dokumentasi Hasil */}
         <section className="lg:col-span-2 bg-white rounded-2xl border border-[#D8E5EE] p-6">
           {!selectedReport ? (
-            <p className="text-xs text-[#536B82]">Pilih salah satu laporan di sebelah kiri untuk ditindaklanjuti.</p>
+            <p className="text-xs text-[#536B82]">Pilih salah satu laporan di sebelah kiri untuk diperiksa.</p>
           ) : (
             <div className="space-y-5">
-              <div className="border-b border-[#D8E5EE] pb-4 space-y-2">
+              <div className="border-b border-[#D8E5EE] pb-4 space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-bold">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   <span>{selectedReport.category}</span>
@@ -189,6 +223,30 @@ export default function AdminPengaduan() {
                 </div>
                 <div className="rounded-xl bg-[#F6F9FC] border border-[#D8E5EE] p-3.5 text-xs text-[#03045E] whitespace-pre-line">
                   {selectedReport.description}
+                </div>
+
+                {/* Kotak Pemeriksaan Bukti Pengaduan */}
+                <div className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <FileCheck2 className="w-4 h-4 text-[#0077B6] shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-[#03045E]">Bukti Pendukung Pengaduan</p>
+                      <p className="text-[11px] text-[#536B82]">
+                        {selectedReport.evidence_name || 'Mahasiswa tidak melampirkan berkas bukti.'}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedReport.evidence_path && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadEvidence}
+                      disabled={downloadingEvidence}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#023E8A] text-[#023E8A] hover:bg-[#CAF0F8]/40 px-3.5 py-2 text-xs font-bold transition shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{downloadingEvidence ? 'Mengunduh...' : 'Unduh & Periksa Bukti'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -212,14 +270,14 @@ export default function AdminPengaduan() {
 
                 <div>
                   <label className="block text-xs font-bold text-[#03045E] mb-1.5">
-                    Catatan Tindak Lanjut Admin (Tampil ke Mahasiswa) <span className="text-rose-600">*</span>
+                    Dokumentasi Hasil Penanganan / Investigasi Admin <span className="text-rose-600">*</span>
                   </label>
                   <textarea
                     rows={3}
                     required
                     value={adminNote}
                     onChange={(e) => setAdminNote(e.target.value)}
-                    placeholder="Contoh: Laporan telah kami terima dan tim kami sedang menghubungi pihak merchant untuk klarifikasi..."
+                    placeholder="Catat hasil pemeriksaan bukti, klarifikasi pihak terkait, serta keputusan tindakan platform..."
                     className="w-full rounded-xl border border-[#D8E5EE] p-3 text-xs text-[#03045E]"
                   />
                 </div>
@@ -242,7 +300,7 @@ export default function AdminPengaduan() {
                         rows={2}
                         value={merchantMessage}
                         onChange={(e) => setMerchantMessage(e.target.value)}
-                        placeholder="Pesan khusus untuk Merchant (kosongkan jika ingin menyamakan dengan catatan tindak lanjut di atas)..."
+                        placeholder="Pesan khusus untuk Merchant (kosongkan jika disamakan dengan catatan hasil penanganan)..."
                         className="w-full rounded-xl border border-[#D8E5EE] bg-white p-2.5 text-xs text-[#03045E]"
                       />
                     )}
@@ -255,9 +313,48 @@ export default function AdminPengaduan() {
                   className="inline-flex items-center gap-2 rounded-xl bg-[#023E8A] hover:bg-[#03045E] disabled:opacity-60 text-white px-5 py-2.5 text-xs font-bold transition"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : 'Simpan Tindak Lanjut'}</span>
+                  <span>{saving ? 'Menyimpan Dokumentasi...' : 'Simpan Dokumentasi Penanganan'}</span>
                 </button>
               </form>
+
+              {/* Riwayat Dokumentasi Penanganan */}
+              <div className="border-t border-[#D8E5EE] pt-4 space-y-3">
+                <h3 className="text-xs font-extrabold text-[#03045E] flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-[#0077B6]" />
+                  <span>Riwayat Dokumentasi Penanganan ({selectedReport.logs?.length || 0})</span>
+                </h3>
+                {!selectedReport.logs || selectedReport.logs.length === 0 ? (
+                  <p className="text-xs text-[#536B82]">
+                    Belum ada riwayat tindakan yang dicatat untuk laporan ini.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {selectedReport.logs.map((log) => {
+                      const statusLabel =
+                        STATUS_OPTIONS.find((s) => s.value === log.status)?.label || log.status;
+                      return (
+                        <div
+                          key={log.id}
+                          className="rounded-xl border border-[#D8E5EE] bg-[#F6F9FC] p-3 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-[#023E8A]">
+                              {statusLabel}
+                            </span>
+                            <span className="text-[10px] text-[#536B82]">
+                              Oleh <strong>{log.admin?.name || 'Admin'}</strong> •{' '}
+                              {new Date(log.created_at).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#03045E] whitespace-pre-line">
+                            {log.action_summary}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>

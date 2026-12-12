@@ -177,7 +177,9 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::delete('/student/reports/{recruitmentReport}', [ReportController::class, 'destroy']);
 
     Route::get('/admin/reports', [ReportController::class, 'adminIndex']);
+    Route::get('/admin/reports/{recruitmentReport}/evidence', [ReportController::class, 'adminDownloadEvidence']);
     Route::patch('/admin/reports/{recruitmentReport}', [ReportController::class, 'adminFollowUp']);
+        
 
     Route::get('/merchant/notifications', [ReportController::class, 'merchantNotifications']);
     Route::patch('/merchant/notifications/{merchantNotification}/read', [ReportController::class, 'markNotificationRead']);
