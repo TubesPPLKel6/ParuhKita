@@ -36,6 +36,12 @@ Set-Location .\paruhkita-api
 php artisan queue:listen --tries=1 --timeout=0
 ```
 
+### Ekspor laporan audit
+
+Ekspor laporan audit admin dikelola langsung dari halaman **Laporan & Audit** (`/admin/laporan-audit`) dan mendukung CSV, Excel (`.xlsx`), serta PDF. Admin dapat memfilter periode dan kategori aktivitas, memantau status, mengubah permintaan yang masih menunggu, melihat detail, mengunduh hasil, dan menghapus riwayat ekspor. Hasil akan otomatis diunduh setelah worker menyelesaikan proses. Pastikan worker pada bagian **Worker dan WebSocket** aktif. Di XAMPP, aktifkan extension `gd` dan `zip` di `C:\xampp\php\php.ini` sebelum menjalankan `composer install`.
+
+Filter tambahan mencakup jenis aksi (`create`, `update`, `delete`) dan role pelaku.
+
 ### Frontend
 
 ```powershell

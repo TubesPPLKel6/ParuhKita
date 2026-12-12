@@ -19,8 +19,10 @@ use App\Http\Controllers\Api\StudentVerificationController;
 use App\Http\Controllers\Api\AdminVerificationController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\UserBlockController;
 use App\Http\Controllers\Api\QuickReplyTemplateController;
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AuditExportController;
 use App\Http\Controllers\Api\EducationMaterialController;
 use App\Http\Controllers\Api\CommunityController;
 use App\Http\Controllers\Api\CommunityPostController;
@@ -64,6 +66,11 @@ Route::prefix('v1')->group(function () {
 //  ROUTES PRIVATE (harus login dengan Sanctum token)
 // ============================================================
 Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->group(function () {
+
+    Route::get('/blocks/search', [UserBlockController::class, 'search']);
+    Route::get('/blocks', [UserBlockController::class, 'index']);
+    Route::post('/blocks', [UserBlockController::class, 'store']);
+    Route::delete('/blocks/{blockedUser}', [UserBlockController::class, 'destroy']);
 
     Route::get('/messages', [MessageController::class, 'index']);
     Route::get('/messages/{conversation}', [MessageController::class, 'show']);
@@ -111,6 +118,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
     Route::post('/student/workplace-surveys', [WorkplaceSurveyController::class, 'store']);
     Route::get('/student/notifications', [JobController::class, 'studentNotifications']);
     Route::get('/student/notifications/inbox', [NotificationController::class, 'index']);
+    Route::patch('/student/notifications/inbox/read-all', [NotificationController::class, 'markAllRead']);
     Route::patch('/student/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
     Route::get('/merchant/notifications/inbox', [NotificationController::class, 'index']);
     Route::patch('/merchant/notifications/inbox/{notification}/read', [NotificationController::class, 'markRead']);
@@ -275,6 +283,12 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
 
     // --- ACTIVITY LOG (read-only) ---
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
+    Route::get('/admin/audit-exports', [AuditExportController::class, 'index']);
+    Route::post('/admin/audit-exports', [AuditExportController::class, 'store']);
+    Route::get('/admin/audit-exports/{auditExportRequest}', [AuditExportController::class, 'show']);
+    Route::put('/admin/audit-exports/{auditExportRequest}', [AuditExportController::class, 'update']);
+    Route::delete('/admin/audit-exports/{auditExportRequest}', [AuditExportController::class, 'destroy']);
+    Route::get('/admin/audit-exports/{auditExportRequest}/download', [AuditExportController::class, 'download']);
 
     // --- PORTFOLIO ---
     Route::get('/portfolio',          [PortfolioController::class, 'index']);

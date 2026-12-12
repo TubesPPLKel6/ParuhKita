@@ -8,6 +8,7 @@ use App\Services\ActivityLogService;
 use App\Services\BadgeAwardService;
 use App\Models\StudentSkill;
 use App\Models\StudentAvailability;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -42,13 +43,24 @@ class ProfileController extends Controller
      * GET /api/v1/profile/{userId}
      * Lihat profil user lain (semua aktor bisa lihat)
      */
-    public function showPublic($userId)
+    public function showPublic(Request $request, $userId)
     {
         $user = \App\Models\User::with([
             'studentProfile',
             'studentSkills',
             'studentAvailabilities',
         ])->findOrFail($userId);
+
+        $viewer = $request->user('sanctum');
+        if ($viewer?->role === 'merchant' && $user->role === 'mahasiswa') {
+            abort_unless(
+                ! UserBlock::query()
+                    ->where('blocker_id', $viewer->id)
+                    ->where('blocked_user_id', $user->id)
+                    ->exists(),
+                404
+            );
+        }
 
         app(BadgeAwardService::class)->evaluateForStudent($user->id);
 

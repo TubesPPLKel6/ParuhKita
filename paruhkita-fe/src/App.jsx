@@ -33,6 +33,7 @@ const StudentActivityLog = lazy(() => import('./pages/student/StudentActivityLog
 const StudentServiceOffers = lazy(() => import('./pages/student/StudentServiceOffers'));
 const StudentServiceOrders = lazy(() => import('./pages/student/StudentServiceOrders'));
 const Messages = lazy(() => import('./pages/Messages'));
+const BlockedUsers = lazy(() => import('./pages/BlockedUsers'));
 const MerchantDashboard = lazy(() => import('./pages/merchant/MerchantDashboard'));
 const MerchantServiceCatalog = lazy(() => import('./pages/merchant/MerchantServiceCatalog'));
 const MerchantServiceDetail = lazy(() => import('./pages/merchant/MerchantServiceDetail'));
@@ -66,6 +67,7 @@ const AdminMasterForm = lazy(() => import('./pages/admin/AdminMasterForm'));
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminPengaduan = lazy(() => import('./pages/admin/AdminPengaduan'));
 const AdminActivityLog = lazy(() => import('./pages/admin/AdminActivityLog'));
+const AdminReportsAudit = lazy(() => import('./pages/admin/AdminReportsAudit'));
 
 // Layout Standar Mahasiswa //
 function AppLayout({ children }) {
@@ -112,6 +114,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['merchant']}>
                 <Messages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/daftar-blokir"
+            element={
+              <ProtectedRoute allowedRoles={['mahasiswa', 'merchant']}>
+                <BlockedUsers />
               </ProtectedRoute>
             }
           />
@@ -370,10 +380,26 @@ export default function App() {
            }
           />
           <Route
+            path="/admin/laporan-audit"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminLayout><AdminReportsAudit /></AdminLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/log-aktivitas"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <AdminActivityLog />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/audit-exports"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Navigate to="/admin/laporan-audit#ekspor-audit" replace />
               </ProtectedRoute>
             }
           />

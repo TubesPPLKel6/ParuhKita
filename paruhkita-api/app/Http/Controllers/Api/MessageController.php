@@ -9,6 +9,7 @@ use App\Models\ConversationUserState;
 use App\Models\JobApplication;
 use App\Models\Message;
 use App\Models\ServiceOrder;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,7 @@ class MessageController extends Controller
     {
         $user = $request->user();
         $this->ensureAllowedRole($user->role);
+        $blockedUserIds = $this->blockedUserIdsFor($user->id);
 
         $applicationsWithoutConversation = JobApplication::query()
             ->select('id')
@@ -67,7 +69,7 @@ class MessageController extends Controller
             ])
             ->latest('updated_at')
             ->get()
-            ->map(fn (Conversation $conversation) => $this->conversationSummary($conversation, $user->id))
+            ->map(fn (Conversation $conversation) => $this->conversationSummary($conversation, $user->id, $blockedUserIds))
             ->filter(function (array $item) use ($filter, $query) {
                 if ($item['deleted'] || ($filter['filter'] ?? 'all') !== 'archived' && $item['is_archived']) {
                     return false;
@@ -110,7 +112,7 @@ class MessageController extends Controller
                     'thread.latestMessage.sender:id,name',
                 ])
                 ->get()
-                ->map(function (ServiceOrder $order) use ($user) {
+                ->map(function (ServiceOrder $order) use ($user, $blockedUserIds) {
                     $isMerchant = $user->role === 'merchant';
                     $otherUser = $isMerchant ? $order->student : $order->merchant;
                     $latestMessage = $order->thread?->latestMessage;
@@ -121,6 +123,7 @@ class MessageController extends Controller
                         'conversation_type' => 'service_order',
                         'service_order_id' => $order->id,
                         'other_user' => ['id' => $otherUser?->id, 'name' => $otherUser?->name],
+                        'is_blocked' => in_array((int) $otherUser?->id, $blockedUserIds, true),
                         'merchant_name' => $merchantName,
                         'service_title' => $order->service_title,
                         'order_status' => $order->status,
@@ -154,6 +157,7 @@ class MessageController extends Controller
     public function show(Request $request, Conversation $conversation)
     {
         $conversation = $this->authorizedConversation($request, $conversation);
+        $blockedUserIds = $this->blockedUserIdsFor($request->user()->id);
         $state = $this->stateFor($conversation, $request->user()->id);
         $messages = $conversation->messages()
             ->where(fn ($query) => $state->deleted_at
@@ -175,7 +179,7 @@ class MessageController extends Controller
         return response()->json([
             'status' => true,
             'data' => [
-                'conversation' => $this->conversationSummary($conversation->load('application.jobPost.merchantProfile', 'application.student', 'userStates'), $request->user()->id),
+                'conversation' => $this->conversationSummary($conversation->load('application.jobPost.merchantProfile', 'application.student', 'userStates'), $request->user()->id, $blockedUserIds),
                 'messages' => $messages->map(fn (Message $message) => $this->messageData($message, $request->user()->id)),
             ],
         ]);
@@ -184,6 +188,7 @@ class MessageController extends Controller
     public function send(Request $request, Conversation $conversation)
     {
         $conversation = $this->authorizedConversation($request, $conversation);
+        $this->ensureNotBlocked($request, $conversation);
         $state = $this->stateFor($conversation, $request->user()->id);
         $validated = $request->validate([
             'body' => 'nullable|string|max:5000',
@@ -307,7 +312,7 @@ class MessageController extends Controller
         ]);
     }
 
-    private function conversationSummary(Conversation $conversation, int $userId): array
+    private function conversationSummary(Conversation $conversation, int $userId, array $blockedUserIds = []): array
     {
         $application = $conversation->application;
         $profile = $application->jobPost->merchantProfile;
@@ -339,6 +344,7 @@ class MessageController extends Controller
             'id' => $conversation->id,
             'application_id' => $application->id,
             'other_user' => ['id' => $otherUser->id, 'name' => $otherUser->name],
+            'is_blocked' => in_array((int) $otherUser->id, $blockedUserIds, true),
             'merchant_name' => $profile->merchant_name,
             'job_title' => $application->jobPost->title,
             'application_status' => $application->status,
@@ -374,5 +380,36 @@ class MessageController extends Controller
             'created_at' => $message->created_at,
             'read_at' => $message->sender_id === $userId ? $message->read_at : null,
         ];
+    }
+
+    private function blockedUserIdsFor(int $userId): array
+    {
+        return UserBlock::query()
+            ->where('blocker_id', $userId)
+            ->orWhere('blocked_user_id', $userId)
+            ->get(['blocker_id', 'blocked_user_id'])
+            ->map(fn (UserBlock $block) => (int) ((int) $block->blocker_id === $userId ? $block->blocked_user_id : $block->blocker_id))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function ensureNotBlocked(Request $request, Conversation $conversation): void
+    {
+        $user = $request->user();
+        $application = $conversation->application;
+        $otherUserId = $user->role === 'mahasiswa'
+            ? $application->jobPost->merchantProfile->user_id
+            : $application->user_id;
+        $isBlocked = UserBlock::query()
+            ->where(function ($query) use ($user, $otherUserId) {
+                $query->where('blocker_id', $user->id)->where('blocked_user_id', $otherUserId);
+            })
+            ->orWhere(function ($query) use ($user, $otherUserId) {
+                $query->where('blocker_id', $otherUserId)->where('blocked_user_id', $user->id);
+            })
+            ->exists();
+
+        abort_if($isBlocked, 403, 'Pesan tidak dapat dikirim karena komunikasi dengan akun ini dibatasi oleh pemblokiran.');
     }
 }

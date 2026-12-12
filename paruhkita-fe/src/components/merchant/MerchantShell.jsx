@@ -8,6 +8,7 @@ import {
   Users,
   ClipboardList,
   CalendarDays,
+  Ban,
   MessageCircle,
   History,
   Settings,
@@ -52,6 +53,7 @@ const NAV_GROUPS = [
     label: 'Komunikasi',
     items: [
       { key: 'Pesan', icon: MessageCircle, to: '/merchant/messages', badgeKey: 'messages' },
+      { key: 'Daftar blokir', icon: Ban, to: '/daftar-blokir' },
       { key: 'Survei Kelayakan', icon: ClipboardList, to: '/merchant/surveys' },
     ],
   },

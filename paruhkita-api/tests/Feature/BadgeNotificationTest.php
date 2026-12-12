@@ -150,6 +150,41 @@ class BadgeNotificationTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_student_can_mark_all_own_notifications_as_read(): void
+    {
+        $student = $this->createUser('Budi Santoso', 'student.read-all@test.local', 'mahasiswa');
+        $otherStudent = $this->createUser('Siti Rahma', 'other.read-all@test.local', 'mahasiswa');
+
+        $notification = Notification::create([
+            'user_id' => $student->id,
+            'type' => 'badge_awarded',
+            'title' => 'Badge baru',
+            'message' => 'Kamu mendapatkan badge baru.',
+        ]);
+        $otherNotification = Notification::create([
+            'user_id' => $otherStudent->id,
+            'type' => 'badge_awarded',
+            'title' => 'Badge baru',
+            'message' => 'Kamu mendapatkan badge baru.',
+        ]);
+
+        $this->actingAs($student, 'sanctum')
+            ->patchJson('/api/v1/student/notifications/inbox/read-all')
+            ->assertOk()
+            ->assertJsonPath('meta.updated_count', 1);
+
+        $this->assertDatabaseHas('notifications', [
+            'id' => $notification->id,
+            'user_id' => $student->id,
+            'is_read' => true,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'id' => $otherNotification->id,
+            'user_id' => $otherStudent->id,
+            'is_read' => false,
+        ]);
+    }
+
     private function createUser(string $name, string $email, string $role): User
     {
         return User::create([

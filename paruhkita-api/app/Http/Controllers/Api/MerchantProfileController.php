@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MerchantProfile;
+use App\Models\UserBlock;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class MerchantProfileController extends Controller
         return response()->json(['status' => true, 'data' => $profile]);
     }
 
-    public function showPublic(int $merchantProfileId)
+    public function showPublic(Request $request, int $merchantProfileId)
     {
         $profile = MerchantProfile::query()
             ->with([
@@ -31,6 +32,17 @@ class MerchantProfileController extends Controller
                 'facilities:id,merchant_profile_id,name,category,description',
             ])
             ->findOrFail($merchantProfileId);
+
+        $viewer = $request->user('sanctum');
+        if ($viewer?->role === 'mahasiswa') {
+            abort_unless(
+                ! UserBlock::query()
+                    ->where('blocker_id', $viewer->id)
+                    ->where('blocked_user_id', $profile->user_id)
+                    ->exists(),
+                404
+            );
+        }
 
         return response()->json([
             'status' => true,

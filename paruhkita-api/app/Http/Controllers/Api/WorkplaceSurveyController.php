@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JobPost;
 use App\Models\MerchantProfile;
 use App\Models\WorkplaceSurvey;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -19,6 +20,7 @@ class WorkplaceSurveyController extends Controller
 
         $companies = MerchantProfile::query()
             ->where('is_verified', true)
+            ->whereNotIn('user_id', UserBlock::blockedUserIdsQuery($request->user()->id))
             ->orderBy('merchant_name')
             ->get(['id', 'merchant_name', 'address', 'category']);
 
@@ -36,6 +38,7 @@ class WorkplaceSurveyController extends Controller
 
         $companies = MerchantProfile::query()
             ->where('is_verified', true)
+            ->whereNotIn('user_id', UserBlock::blockedUserIdsQuery($request->user()->id))
             ->whereIn('id', $validated['merchant_ids'])
             ->orderBy('merchant_name')
             ->get(['id', 'merchant_name']);
@@ -131,6 +134,14 @@ class WorkplaceSurveyController extends Controller
 
         $merchantProfile = $jobPost->merchantProfile;
         abort_unless($merchantProfile && $merchantProfile->is_verified, 404, 'Tempat kerja tidak tersedia.');
+        abort_unless(
+            ! UserBlock::query()
+                ->where('blocker_id', $request->user()->id)
+                ->where('blocked_user_id', $merchantProfile->user_id)
+                ->exists(),
+            404,
+            'Tempat kerja tidak tersedia.'
+        );
 
         $surveys = WorkplaceSurvey::query()
             ->where('merchant_profile_id', $merchantProfile->id)

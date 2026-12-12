@@ -109,6 +109,68 @@ class MessageConversationTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_personal_blocks_are_private_and_stop_both_sides_from_sending_but_preserve_history(): void
+    {
+        [$merchant, $student, $application] = $this->createRecruitment();
+        $conversation = Conversation::create(['job_application_id' => $application->id]);
+
+        $this->actingAs($student, 'sanctum')
+            ->getJson('/api/v1/blocks/search?q=Merchant')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $merchant->id);
+        $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/messages/{$conversation->id}/messages", ['body' => 'Riwayat pesan tetap tersimpan.'])
+            ->assertCreated();
+        $this->postJson('/api/v1/blocks', ['user_id' => $merchant->id])
+            ->assertCreated()
+            ->assertJsonPath('data.id', $merchant->id);
+
+        $this->getJson('/api/v1/blocks')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', $merchant->name);
+        $this->getJson('/api/v1/blocks/search?q=Merchant')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->actingAs($merchant, 'sanctum')
+            ->getJson('/api/v1/blocks')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->deleteJson("/api/v1/blocks/{$student->id}")->assertOk();
+        $this->actingAs($merchant, 'sanctum')
+            ->getJson("/api/v1/messages/{$conversation->id}")
+            ->assertOk()
+            ->assertJsonPath('data.conversation.is_blocked', true)
+            ->assertJsonPath('data.messages.0.body', 'Riwayat pesan tetap tersimpan.');
+        $this->postJson("/api/v1/messages/{$conversation->id}/messages", ['body' => 'Pesan balasan ditolak.'])
+            ->assertForbidden();
+        $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/messages/{$conversation->id}/messages", ['body' => 'Pesan baru juga ditolak.'])
+            ->assertForbidden();
+
+        $this->deleteJson("/api/v1/blocks/{$merchant->id}")->assertOk();
+        $this->postJson("/api/v1/messages/{$conversation->id}/messages", ['body' => 'Blokir sudah dilepas.'])
+            ->assertCreated();
+    }
+
+    public function test_users_cannot_block_themselves_or_same_role_accounts(): void
+    {
+        [, $student] = $this->createRecruitment();
+        $otherStudent = $this->createUser('mahasiswa', 'other-block-student@test.local');
+
+        $this->actingAs($student, 'sanctum')
+            ->postJson('/api/v1/blocks', ['user_id' => $student->id])
+            ->assertUnprocessable();
+        $this->postJson('/api/v1/blocks', ['user_id' => $otherStudent->id])
+            ->assertUnprocessable();
+        $admin = $this->createUser('admin', 'block-admin@test.local');
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/blocks')
+            ->assertForbidden();
+    }
+
     private function createRecruitment(): array
     {
         $merchant = $this->createUser('merchant', 'merchant-message@test.local');

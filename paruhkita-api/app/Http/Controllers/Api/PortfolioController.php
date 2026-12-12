@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\StudentPortfolio;
+use App\Models\UserBlock;
 use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -140,8 +141,19 @@ class PortfolioController extends Controller
      * GET /api/v1/portfolio/user/{userId}
      * Lihat portofolio user lain (semua aktor bisa lihat)
      */
-    public function showPublic($userId)
+    public function showPublic(Request $request, $userId)
     {
+        $viewer = $request->user('sanctum');
+        if ($viewer?->role === 'merchant') {
+            abort_unless(
+                ! UserBlock::query()
+                    ->where('blocker_id', $viewer->id)
+                    ->where('blocked_user_id', $userId)
+                    ->exists(),
+                404
+            );
+        }
+
         $portfolios = StudentPortfolio::where('user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->get();

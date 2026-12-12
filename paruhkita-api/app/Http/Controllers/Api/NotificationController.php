@@ -51,4 +51,18 @@ class NotificationController extends Controller
             'message' => 'Notifikasi ditandai sudah dibaca.',
         ]);
     }
+
+    public function markAllRead(Request $request)
+    {
+        $updatedCount = Notification::query()
+            ->where('user_id', $request->user()->id)
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Semua notifikasi ditandai sudah dibaca.',
+            'meta' => ['updated_count' => $updatedCount],
+        ]);
+    }
 }

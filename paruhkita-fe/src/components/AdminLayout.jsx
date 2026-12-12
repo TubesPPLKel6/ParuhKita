@@ -25,7 +25,7 @@ const navigationGroups = [
     label: 'Pengawasan',
     items: [
       { to: '/admin/reports', label: 'Pengaduan', icon: Bell, badge: '!' },
-      { to: '/admin/dashboard', label: 'Laporan & Audit', icon: BookOpen, active: false },
+      { to: '/admin/laporan-audit', label: 'Laporan & Audit', icon: BookOpen },
       { to: '/admin/log-aktivitas', label: 'Log Aktivitas', icon: History },
     ],
   },
