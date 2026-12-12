@@ -381,9 +381,9 @@ export default function MerchantProfile() {
                         onChange={handleFormChange}
                         className="w-full bg-[#F6F9FC] border border-[#D8E5EE] rounded-xl px-3.5 py-2.5 text-xs text-[#03045E] focus:outline-none focus:border-[#00B4D8]"
                       >
-                        <option>Makanan & Minuman</option>
-                        <option>Retail & Toko</option>
-                        <option>Jasa & Layanan</option>
+                        <option value="Makanan & Minuman">Makanan & Minuman</option>
+                        <option value="Retail & Toko">Retail & Toko</option>
+                        <option value="Jasa & Layanan">Jasa & Layanan</option>
                       </select>
                     </div>
                   </div>
