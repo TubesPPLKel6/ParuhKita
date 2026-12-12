@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Bookmark, BookOpen, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X } from 'lucide-react';
+import { ArrowRight, Ban, Bell, Bookmark, BookOpen, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
 import BrandMark from '../BrandMark';
@@ -33,6 +33,7 @@ const NAV_GROUPS = [
       { key: 'Lamaran saya', icon: ClipboardList, to: '/lamaran' },
       { key: 'Pesanan jasa', icon: ClipboardList, to: '/student/service-orders' },
       { key: 'Pesan', icon: MessageCircle, to: '/pesan' },
+      { key: 'Daftar blokir', icon: Ban, to: '/daftar-blokir' },
       { key: 'Komunitas', icon: Users, to: '/komunitas' },
       { key: 'Log Aktivitas', icon: History, to: '/log-aktivitas' },
     ],
@@ -143,7 +144,10 @@ export default function StudentShell({ active, children, searchValue = '', onSea
             return stage ? { id: `${job.id}-${stage.key}`, job, stage, isApplied: job.is_applied } : null;
           }).filter(Boolean);
           const dismissed = JSON.parse(sessionStorage.getItem('pk_dismissed_notifications') || '[]');
-          const activeNotifications = notifications.filter((notification) => !dismissed.includes(notification.id));
+          const read = JSON.parse(localStorage.getItem('pk_read_notifications') || '[]');
+          const activeNotifications = notifications.filter((notification) => (
+            !dismissed.includes(notification.id) && !read.includes(notification.id)
+          ));
           const unreadInbox = (inboxResponse.data.data || []).filter((notification) => !notification.is_read);
           setNotificationCount(activeNotifications.length + unreadInbox.length);
           if (unreadInbox.length > 0) {

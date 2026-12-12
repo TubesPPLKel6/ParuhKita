@@ -12,6 +12,7 @@ use App\Models\JobApplication;
 use App\Models\JobCategory;
 use App\Models\JobPost;
 use App\Models\Message;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,10 +23,16 @@ class JobController extends Controller
 {
     public function index(Request $request)
     {
+        $viewer = $request->user();
         $jobs = JobPost::query()
             ->where('status', 'active')
             ->where(fn ($query) => $query->whereNull('application_deadline')->orWhereDate('application_deadline', '>=', now()->toDateString()))
-            ->whereHas('merchantProfile', fn ($query) => $query->where('is_verified', true))
+            ->whereHas('merchantProfile', function ($query) use ($viewer) {
+                $query->where('is_verified', true);
+                if ($viewer->role === 'mahasiswa') {
+                    $query->whereNotIn('user_id', UserBlock::blockedUserIdsQuery($viewer->id));
+                }
+            })
             ->with('merchantProfile:id,merchant_name,address,logo_path')
             ->withCount('applications')
             ->withExists([
@@ -39,9 +46,19 @@ class JobController extends Controller
 
     public function show(Request $request, JobPost $jobPost)
     {
+        $viewer = $request->user();
+        $merchantUserId = $jobPost->merchantProfile?->user_id;
+        $blockedMerchant = $viewer->role === 'mahasiswa'
+            && $merchantUserId
+            && UserBlock::query()
+                ->where('blocker_id', $viewer->id)
+                ->where('blocked_user_id', $merchantUserId)
+                ->exists();
+
         abort_unless(
             $jobPost->status === 'active'
                 && $jobPost->merchantProfile()->where('is_verified', true)->exists()
+                && ! $blockedMerchant
                 && (!$jobPost->application_deadline || $jobPost->application_deadline->toDateString() >= now()->toDateString()),
             404,
             'Lowongan tidak tersedia.'
@@ -271,7 +288,10 @@ class JobController extends Controller
             ->select(['id', 'merchant_profile_id', 'title', 'application_deadline'])
             ->where('status', 'active')
             ->whereBetween('application_deadline', [$today, now()->addDays(7)->toDateString()])
-            ->whereHas('merchantProfile', fn ($query) => $query->where('is_verified', true))
+            ->whereHas('merchantProfile', function ($query) use ($userId) {
+                $query->where('is_verified', true)
+                    ->whereNotIn('user_id', UserBlock::blockedUserIdsQuery($userId));
+            })
             ->where(function ($query) use ($userId, $bookmarkIds) {
                 $query->whereHas('applications', fn ($applications) => $applications->where('user_id', $userId))
                     ->orWhereIn('id', $bookmarkIds);

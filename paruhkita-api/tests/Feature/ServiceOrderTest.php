@@ -208,6 +208,29 @@ class ServiceOrderTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_personal_block_prevents_new_service_order_chat_messages(): void
+    {
+        [$student, $merchant, $offer] = $this->makeMarketplace();
+        $order = $this->actingAs($merchant, 'sanctum')
+            ->postJson('/api/v1/merchant/service-orders', [
+                'service_offer_id' => $offer->id,
+                'requirements' => 'Buat materi promosi.',
+                'quantity' => 1,
+            ])
+            ->assertCreated();
+        $orderId = $order->json('data.id');
+
+        $this->actingAs($merchant, 'sanctum')
+            ->postJson('/api/v1/blocks', ['user_id' => $student->id])
+            ->assertCreated();
+        $this->actingAs($student, 'sanctum')
+            ->postJson("/api/v1/service-orders/{$orderId}/messages", ['body' => 'Pesan baru ditolak.'])
+            ->assertForbidden();
+        $this->actingAs($merchant, 'sanctum')
+            ->postJson("/api/v1/service-orders/{$orderId}/messages", ['body' => 'Balasan baru ditolak.'])
+            ->assertForbidden();
+    }
+
     public function test_merchant_can_edit_or_cancel_only_pending_orders_and_cannot_order_unavailable_offers(): void
     {
         [$student, $merchant, $offer] = $this->makeMarketplace();

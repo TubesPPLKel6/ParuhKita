@@ -7,6 +7,7 @@ use App\Models\JobApplication;
 use App\Models\JobPost;
 use App\Models\StudentCv;
 use App\Models\StudentPortfolio;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -38,7 +39,10 @@ class DashboardController extends Controller
                 'rejected' => (clone $applications)->where('status', 'rejected')->count(),
             ];
             $recommendedJobs = JobPost::where('status', 'active')
-                ->whereHas('merchantProfile', fn ($query) => $query->where('is_verified', true))
+                ->whereHas('merchantProfile', function ($query) use ($user) {
+                    $query->where('is_verified', true)
+                        ->whereNotIn('user_id', UserBlock::blockedUserIdsQuery($user->id));
+                })
                 ->with('merchantProfile:id,merchant_name,address')
                 ->latest()
                 ->limit(3)
@@ -99,6 +103,56 @@ class DashboardController extends Controller
         $acceptanceRate = $applicationTotal > 0
             ? round(($acceptedApplications / $applicationTotal) * 100, 1)
             : 0;
+
+        $trendStart = match ($period) {
+            'week' => now()->subDays(6)->startOfDay(),
+            '30-days' => now()->subDays(29)->startOfDay(),
+            default => now()->startOfMonth(),
+        };
+        $trendEnd = now()->endOfDay();
+        $dailyUsers = \App\Models\User::query()
+            ->whereIn('role', ['mahasiswa', 'merchant'])
+            ->whereBetween('created_at', [$trendStart, $trendEnd])
+            ->selectRaw('DATE(created_at) as date, COUNT(*) as total')
+            ->groupBy('date')
+            ->pluck('total', 'date');
+        $dailyJobs = JobPost::query()
+            ->whereBetween('created_at', [$trendStart, $trendEnd])
+            ->selectRaw('DATE(created_at) as date, COUNT(*) as total')
+            ->groupBy('date')
+            ->pluck('total', 'date');
+        $dailyApplications = JobApplication::query()
+            ->whereBetween('created_at', [$trendStart, $trendEnd])
+            ->selectRaw(
+                'DATE(created_at) as date, COUNT(*) as total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as accepted',
+                ['accepted']
+            )
+            ->groupBy('date')
+            ->get()
+            ->keyBy('date');
+        $trendDays = (int) $trendStart->diffInDays($trendEnd->copy()->startOfDay()) + 1;
+        $summaryTrend = collect(range(0, $trendDays - 1))->map(function ($offset) use (
+            $trendStart,
+            $dailyUsers,
+            $dailyJobs,
+            $dailyApplications
+        ) {
+            $date = $trendStart->copy()->addDays($offset);
+            $dateKey = $date->toDateString();
+            $applicationsForDay = $dailyApplications->get($dateKey);
+            $applicationCount = (int) ($applicationsForDay?->total ?? 0);
+            $acceptedCount = (int) ($applicationsForDay?->accepted ?? 0);
+
+            return [
+                'label' => $date->locale('id')->translatedFormat('d M'),
+                'users' => (int) ($dailyUsers->get($dateKey) ?? 0),
+                'jobs' => (int) ($dailyJobs->get($dateKey) ?? 0),
+                'applications' => $applicationCount,
+                'acceptance_rate' => $applicationCount > 0
+                    ? round(($acceptedCount / $applicationCount) * 100, 1)
+                    : null,
+            ];
+        });
 
         $recentUsers = \App\Models\User::whereIn('role', ['mahasiswa', 'merchant'])
             ->latest()
@@ -174,6 +228,7 @@ class DashboardController extends Controller
                     'rejected' => (clone $applications)->where('status', 'rejected')->count(),
                 ],
                 'trend' => $monthlyTrend,
+                'summary_trend' => $summaryTrend,
                 'activities' => $activities,
                 'alerts' => [
                     'pending_merchants' => \App\Models\MerchantProfile::where('verification_status', 'pending')->count(),

@@ -15,6 +15,7 @@ use App\Models\ServiceWalletTransaction;
 use App\Models\ServiceWalletTopUp;
 use App\Models\StudentPortfolio;
 use App\Models\User;
+use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,7 @@ class ServiceMarketplaceController extends Controller
 
         $query = ServiceOffer::query()
             ->where('is_available', true)
+            ->whereNotIn('student_id', UserBlock::blockedUserIdsQuery($request->user()->id))
             ->whereHas('student', fn ($student) => $student->where('account_status', 'active'))
             ->with(['student:id,name', 'student.studentProfile:user_id,university,major']);
 
@@ -80,6 +82,7 @@ class ServiceMarketplaceController extends Controller
                 'total' => $offers->total(),
                 'categories' => ServiceOffer::query()
                     ->where('is_available', true)
+                    ->whereNotIn('student_id', UserBlock::blockedUserIdsQuery($request->user()->id))
                     ->whereHas('student', fn ($student) => $student->where('account_status', 'active'))
                     ->distinct()
                     ->orderBy('category')
@@ -94,6 +97,7 @@ class ServiceMarketplaceController extends Controller
 
         $offer = ServiceOffer::query()
             ->where('is_available', true)
+            ->whereNotIn('student_id', UserBlock::blockedUserIdsQuery($request->user()->id))
             ->whereHas('student', fn ($student) => $student->where('account_status', 'active'))
             ->with([
                 'student:id,name',
@@ -626,6 +630,10 @@ class ServiceMarketplaceController extends Controller
             'data' => [
                 'order_id' => $order->id,
                 'order_status' => $order->status,
+                'is_blocked' => $this->isBlockedBetween(
+                    $user,
+                    $user->id === $order->student_id ? $order->merchant_id : $order->student_id,
+                ),
                 'messages' => $messages,
                 'deliveries' => $deliveries,
                 'escrow_status' => in_array($order->status, ['cancelled', 'rejected'], true)
@@ -640,6 +648,12 @@ class ServiceMarketplaceController extends Controller
     {
         $user = $request->user();
         $order = $this->ownedServiceOrder($user, $serviceOrder);
+        $otherUserId = $user->id === $order->student_id ? $order->merchant_id : $order->student_id;
+        abort_if(
+            $this->isBlockedBetween($user, $otherUserId),
+            403,
+            'Pesan tidak dapat dikirim karena komunikasi dengan akun ini dibatasi oleh pemblokiran.',
+        );
         $validated = $request->validate([
             'body' => 'nullable|string|max:5000',
             'attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip|max:10240',
@@ -999,10 +1013,23 @@ class ServiceMarketplaceController extends Controller
         if ($user->role === 'merchant') {
             return ServiceOrder::where('merchant_id', $user->id)->findOrFail($serviceOrder);
         }
+
         if ($user->role === 'mahasiswa') {
             return ServiceOrder::where('student_id', $user->id)->findOrFail($serviceOrder);
         }
         abort(403);
+    }
+
+    private function isBlockedBetween(User $user, int $otherUserId): bool
+    {
+        return UserBlock::query()
+            ->where(function ($query) use ($user, $otherUserId) {
+                $query->where('blocker_id', $user->id)->where('blocked_user_id', $otherUserId);
+            })
+            ->orWhere(function ($query) use ($user, $otherUserId) {
+                $query->where('blocker_id', $otherUserId)->where('blocked_user_id', $user->id);
+            })
+            ->exists();
     }
 
     private function validateOffer(Request $request): array

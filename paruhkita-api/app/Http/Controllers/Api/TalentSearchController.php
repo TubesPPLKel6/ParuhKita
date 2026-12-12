@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\MerchantProfile;
 use App\Models\User;
+use App\Models\UserBlock;
 use App\Services\TalentProfileService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,7 +47,9 @@ class TalentSearchController extends Controller
             'sort' => $validated['sort'] ?? 'recent',
         ];
 
-        $query = $this->talent->applyFilters($this->talent->baseQuery(), $filters);
+        $query = $this->talent->baseQuery()
+            ->whereNotIn('users.id', UserBlock::blockedUserIdsQuery($request->user()->id));
+        $query = $this->talent->applyFilters($query, $filters);
         $paginator = $query->paginate((int) ($validated['per_page'] ?? 9));
 
         $users = collect($paginator->items());
@@ -82,6 +85,7 @@ class TalentSearchController extends Controller
             ->whereKey($student->id)
             ->where('role', 'mahasiswa')
             ->where('account_status', 'active')
+            ->whereNotIn('users.id', UserBlock::blockedUserIdsQuery($request->user()->id))
             ->whereHas('studentProfile', fn ($query) => $query->where('is_profile_public', true))
             ->with([
                 'studentProfile',

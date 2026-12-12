@@ -22,9 +22,12 @@ export default function Notifikasi() {
   const [jobs, setJobs] = useState([]);
   const [inbox, setInbox] = useState([]);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [read, setRead] = useState(() => JSON.parse(localStorage.getItem('pk_read_notifications') || '[]'));
 
   useEffect(() => {
+    let cancelled = false;
     let bookmarkIds = [];
     try {
       const bookmarks = JSON.parse(localStorage.getItem('pk_bookmarked_jobs') || '[]');
@@ -33,15 +36,42 @@ export default function Notifikasi() {
       bookmarkIds = [];
     }
 
-    Promise.all([
-      api.get('/v1/student/notifications', { params: { bookmark_ids: bookmarkIds } }),
-      api.get('/v1/student/notifications/inbox'),
-    ])
-      .then(([jobsResponse, inboxResponse]) => {
-        setJobs(jobsResponse.data.data || []);
-        setInbox(inboxResponse.data.data || []);
-      })
-      .catch(() => {});
+    const loadNotifications = async () => {
+      try {
+        const [jobsResponse] = await Promise.all([
+          api.get('/v1/student/notifications', { params: { bookmark_ids: bookmarkIds } }),
+          api.patch('/v1/student/notifications/inbox/read-all'),
+        ]);
+        const inboxResponse = await api.get('/v1/student/notifications/inbox');
+        if (cancelled) return;
+
+        const nextJobs = jobsResponse.data.data || [];
+        const nextInbox = inboxResponse.data.data || [];
+        const deadlineIds = nextJobs
+          .map((job) => {
+            const message = deadlineMessage(job);
+            return message ? `${job.id}-${message.key}` : null;
+          })
+          .filter(Boolean);
+        const storedRead = JSON.parse(localStorage.getItem('pk_read_notifications') || '[]');
+        const nextRead = [...new Set([...(Array.isArray(storedRead) ? storedRead : []), ...deadlineIds])];
+
+        setJobs(nextJobs);
+        setInbox(nextInbox);
+        setRead(nextRead);
+        localStorage.setItem('pk_read_notifications', JSON.stringify(nextRead));
+        window.dispatchEvent(new Event('pk-notifications-changed'));
+      } catch {
+        if (!cancelled) setLoadError('Notifikasi gagal dimuat atau ditandai sudah dibaca. Coba muat ulang halaman.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadNotifications();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const notifications = useMemo(() => {
@@ -88,8 +118,9 @@ export default function Notifikasi() {
       <div className="flex items-end justify-between gap-4"><div><p className="text-[11px] font-bold uppercase tracking-wider text-pk-primary">Pusat informasi</p><h1 className="mt-1 text-2xl font-bold text-pk-navy">Notifikasi</h1><p className="mt-1 text-xs text-pk-muted">Pencapaian badge, pengingat lowongan tersimpan, dan lamaranmu.</p></div><Link to="/lowongan" className="rounded-lg border border-pk-border bg-white px-3 py-2 text-xs font-bold text-pk-navy">Cari lowongan</Link></div>
       <label className="relative mt-5 block"><Search className="absolute left-3 top-2.5 h-4 w-4 text-pk-muted" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari riwayat notifikasi..." className="w-full rounded-xl border border-pk-border bg-white py-2.5 pl-10 pr-3 text-xs outline-none focus:border-pk-cyan" /></label>
 
-      {!hasAnyNotification && <div className="mt-5 rounded-2xl border border-pk-border bg-white p-10 text-center text-xs text-pk-muted"><Bell className="mx-auto h-8 w-8 text-pk-cyan" /><p className="mt-3 font-semibold text-pk-navy">Belum ada notifikasi.</p></div>}
-      {hasAnyNotification && !hasVisibleNotification && <div className="mt-5 rounded-2xl border border-pk-border bg-white p-10 text-center text-xs text-pk-muted"><Bell className="mx-auto h-8 w-8 text-pk-cyan" /><p className="mt-3 font-semibold text-pk-navy">Tidak ada notifikasi yang sesuai.</p></div>}
+      {loadError && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{loadError}</p>}
+      {!loading && !loadError && !hasAnyNotification && <div className="mt-5 rounded-2xl border border-pk-border bg-white p-10 text-center text-xs text-pk-muted"><Bell className="mx-auto h-8 w-8 text-pk-cyan" /><p className="mt-3 font-semibold text-pk-navy">Belum ada notifikasi.</p></div>}
+      {!loading && !loadError && hasAnyNotification && !hasVisibleNotification && <div className="mt-5 rounded-2xl border border-pk-border bg-white p-10 text-center text-xs text-pk-muted"><Bell className="mx-auto h-8 w-8 text-pk-cyan" /><p className="mt-3 font-semibold text-pk-navy">Tidak ada notifikasi yang sesuai.</p></div>}
 
       {visibleInbox.length > 0 && (
         <section className="mt-5">

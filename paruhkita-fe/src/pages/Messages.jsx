@@ -535,7 +535,11 @@ function MessagesContent({ isMerchant }) {
                 })}
               </div>
 
-              <form onSubmit={sendMessage} className="shrink-0 border-t border-pk-border bg-white p-3 sm:p-4">
+              {selectedConversation.is_blocked ? (
+                <div role="status" className="shrink-0 border-t border-pk-border bg-pk-canvas px-4 py-4 text-center text-[11px] text-pk-muted">
+                  Pesan baru tidak dapat dikirim karena komunikasi dengan akun ini dibatasi. Riwayat percakapan tetap tersimpan.
+                </div>
+              ) : <form onSubmit={sendMessage} className="shrink-0 border-t border-pk-border bg-white p-3 sm:p-4">
                 {isMerchant && !selectedServiceOrderId && (
                   <div ref={templatePopoverRef} className="relative mb-2.5 flex flex-wrap items-center gap-2.5">
                     <button
@@ -690,7 +694,7 @@ function MessagesContent({ isMerchant }) {
                   </button>
                 </div>
                 <p className="mt-1.5 pl-1 text-[9px] text-pk-hint">Lampiran PDF, Word, JPG, atau PNG · Maks. 10 MB · Enter untuk mengirim</p>
-              </form>
+              </form>}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
