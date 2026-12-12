@@ -64,6 +64,18 @@ class MasterDataCrudTest(unittest.TestCase):
                 (By.XPATH, "//*[normalize-space()='Pengelolaan Data Master']")
             )
         )
+        self.wait.until(
+            EC.presence_of_element_located(
+                (By.CSS_SELECTOR, ".admin-table-card .admin-table")
+            )
+        )
+        self.wait.until(
+            lambda driver: not driver.find_elements(
+                By.XPATH,
+                "//td[contains(@class, 'admin-table-message')"
+                " and contains(normalize-space(.), 'Memuat')]",
+            )
+        )
 
     def _field(self, label, element="input"):
         return self.wait.until(
@@ -312,6 +324,7 @@ class MasterDataCrudTest(unittest.TestCase):
         self._submit_duplicate_category(name)
         self._open_master_data()
         self._category_search(name)
+        self._row(name)
         self.assertEqual(
             len(
                 self.driver.find_elements(
