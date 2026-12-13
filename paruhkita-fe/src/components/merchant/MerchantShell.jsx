@@ -19,6 +19,7 @@ import {
   NotebookPen,
   Search,
   Star,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useSidebarCollapsed from '../../hooks/useSidebarCollapsed';
@@ -64,6 +65,7 @@ const NAV_GROUPS = [
       { key: 'Logbook kerja', icon: NotebookPen, to: '/merchant/logbook-kerja' },
       { key: 'Pengaturan', icon: Settings, to: '/merchant/settings' },
       { key: 'Profil', icon: UserRound, to: '/merchant/profile' },
+      { key: 'Pusat bantuan', icon: HelpCircle, to: '/merchant/pusat-bantuan' },
     ],
   },
 ];

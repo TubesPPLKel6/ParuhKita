@@ -1,6 +1,9 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import AdminPusatBantuan from './pages/admin/AdminPusatBantuan';
+import PusatBantuan from './pages/PusatBantuan';
+
 
 const ProtectedRoute = lazy(() => import('./components/ProtectedRoute'));
 const StudentShell = lazy(() => import('./components/student/StudentShell'));
@@ -55,6 +58,7 @@ const MerchantTalentSearch = lazy(() => import('./pages/merchant/MerchantTalentS
 const MerchantTalentDetail = lazy(() => import('./pages/merchant/MerchantTalentDetail'));
 const MerchantShortlists = lazy(() => import('./pages/merchant/MerchantShortlists'));
 const MerchantWorkHistory = lazy(() => import('./pages/merchant/MerchantWorkHistory'));
+const MerchantShell = lazy(() => import('./components/merchant/MerchantShell'));
 const RiwayatKinerja = lazy(() => import('./pages/student/RiwayatKinerja'));
 const AdminMerchantVerifications = lazy(() => import('./pages/admin/AdminMerchantVerifications'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
@@ -298,6 +302,16 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+            <Route
+         path="/merchant/pusat-bantuan"
+         element={
+           <ProtectedRoute allowedRoles={['merchant']}>
+             <MerchantShell active="Pusat bantuan">
+               <PusatBantuan />
+                </MerchantShell>
+              </ProtectedRoute>
+              }
+            />
            <Route
              path="/admin/dashboard"
              element={
@@ -403,6 +417,15 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+               <Route
+            path="/admin/help-center"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+           <AdminLayout> <AdminPusatBantuan /> </AdminLayout>
+         </ProtectedRoute>
+       }
+     />
+
 
 
           {/* ================= APP ENTRY ================= */}
@@ -669,6 +692,16 @@ export default function App() {
             }
           />
           <Route path="/portfolio" element={<Navigate to="/portofolio" replace />} />
+
+          <Route
+            path="/pusat-bantuan"
+            element={
+         <ProtectedRoute allowedRoles={['mahasiswa']}>
+           <AppLayout> <PusatBantuan /> </AppLayout>
+         </ProtectedRoute>
+       }
+     />
+
 
           {/* Fallback Route */}
           <Route path="*" element={<Navigate to="/login" replace />} />

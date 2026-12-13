@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, Bell, BookOpen, ChevronLeft, ChevronRight, History, LayoutDashboard, LogOut, Menu, School, ShieldCheck, Users, X } from 'lucide-react';
+import { Award, Bell, BookOpen, ChevronLeft, ChevronRight, History, LayoutDashboard, LogOut, Menu, School, ShieldCheck, Users, X, HelpCircle } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import useSidebarCollapsed from '../hooks/useSidebarCollapsed';
@@ -19,6 +19,8 @@ const navigationGroups = [
       { to: '/admin/verifikasi-dokumen', label: 'Verifikasi Dokumen', icon: ShieldCheck, badge: 'pending' },
       { to: '/admin/reference-data', label: 'Data Master', icon: School },
       { to: '/admin/badges', label: 'Badge & Pencapaian', icon: Award },
+      { to: '/admin/help-center', label: 'Pusat Bantuan (FAQ)', icon: HelpCircle },
+
     ],
   },
   {
