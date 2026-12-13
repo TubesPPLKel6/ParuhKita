@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Ban, Bell, Bookmark, BookOpen, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X } from 'lucide-react';
+import { ArrowRight, Ban, Bell, Bookmark, BookOpen, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, Headphones, History, LogOut, MessageCircle, NotebookPen, ShieldAlert, Search, Star, Users, X, HelpCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../Footer';
 import BrandMark from '../BrandMark';
@@ -42,6 +42,7 @@ const NAV_GROUPS = [
     label: 'Bantuan',
     items: [
       { key: 'Lapor masalah', icon: ShieldAlert, to: '/lapor-masalah' },
+      { key: 'Pusat bantuan', icon: HelpCircle, to: '/pusat-bantuan' },
     ],
   },
 ];
