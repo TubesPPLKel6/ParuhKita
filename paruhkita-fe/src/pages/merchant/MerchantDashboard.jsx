@@ -369,9 +369,16 @@ export default function MerchantDashboard() {
           <div className="p-4 m-4 bg-[#CAF0F8]/30 rounded-2xl border border-[#00B4D8]/20">
             <p className="text-xs font-bold text-[#03045E]">Butuh bantuan?</p>
             <p className="text-[11px] text-[#536B82] mt-1">Tim ParuhKita siap membantu rekrutmenmu.</p>
-            <span className="text-xs font-bold text-[#023E8A] mt-2 inline-block cursor-pointer">Hubungi kami &rarr;</span>
+            <button
+              type="button"
+              onClick={() => navigate('/merchant/pusat-bantuan')}
+              className="text-xs font-bold text-[#023E8A] mt-2 inline-block hover:underline cursor-pointer"
+            >
+              Buka Pusat Bantuan &rarr;
+            </button>
           </div>
         </aside>
+
 
         <div className="flex-1 p-6 lg:p-8 space-y-8 overflow-y-auto merchant-legacy-content">
           {dashboardError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{dashboardError}</p>}

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\WorkplaceSurveyController;
 use App\Http\Controllers\Api\StudentVerificationController;
 use App\Http\Controllers\Api\AdminVerificationController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\HelpFaqController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\UserBlockController;
 use App\Http\Controllers\Api\QuickReplyTemplateController;
@@ -191,6 +192,14 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'account.active', 'role'])->gro
 
     Route::get('/merchant/notifications', [ReportController::class, 'merchantNotifications']);
     Route::patch('/merchant/notifications/{merchantNotification}/read', [ReportController::class, 'markNotificationRead']);
+
+
+        // --- PUSAT BANTUAN & FAQ (TUB-182) ---
+    Route::get('/help-faqs', [HelpFaqController::class, 'index']);
+    Route::get('/admin/help-faqs', [HelpFaqController::class, 'adminIndex']);
+    Route::post('/admin/help-faqs', [HelpFaqController::class, 'store']);
+    Route::put('/admin/help-faqs/{helpFaq}', [HelpFaqController::class, 'update']);
+    Route::delete('/admin/help-faqs/{helpFaq}', [HelpFaqController::class, 'destroy']);
 
 
     // --- JADWAL SELEKSI & PENILAIAN KANDIDAT ---
